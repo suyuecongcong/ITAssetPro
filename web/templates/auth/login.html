@@ -1,0 +1,68 @@
+{{define "login.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gradient-to-br from-blue-500 to-purple-600 min-h-screen flex items-center justify-center" data-page="login" data-wecom-enabled="{{.wecom_enabled}}" data-wecom-auto="{{.wecom_auto_login}}" data-wecom-oauth="{{.wecom_oauth}}" data-password-enabled="{{.password_enabled}}">
+    <div class="bg-white rounded-2xl shadow-2xl p-4 sm:p-6 lg:p-8 w-full max-w-md mobile-card">
+        <div class="text-center mb-6 sm:mb-8">
+            <div class="w-12 h-12 sm:w-16 sm:h-16 bg-blue-600 rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4">
+                <svg class="w-6 h-6 sm:w-8 sm:h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2 2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
+                </svg>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-800">{{systemName}}</h1>
+            <p class="text-gray-500 mt-1 sm:mt-2 text-sm sm:text-base">IT资产管理系统</p>
+        </div>
+
+        {{if .password_enabled}}
+        <form id="loginForm">
+            <div class="mb-4 sm:mb-6">
+                <label class="block text-gray-700 text-sm font-medium mb-2">用户名</label>
+                <input id="loginUsername" type="text"
+                    class="w-full px-3 py-2 sm:px-4 sm:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition mobile-btn"
+                    placeholder="请输入用户名" required>
+            </div>
+
+            <div class="mb-4 sm:mb-6">
+                <label class="block text-gray-700 text-sm font-medium mb-2">密码</label>
+                <input id="loginPassword" type="password"
+                    class="w-full px-3 py-2 sm:px-4 sm:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition mobile-btn"
+                    placeholder="请输入密码" required>
+            </div>
+
+            <div id="loginError" class="hidden mb-3 sm:mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm"></div>
+
+            <button id="loginSubmit" type="submit"
+                class="w-full bg-blue-600 text-white py-2 sm:py-3 rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed mobile-btn">
+                登 录
+            </button>
+        </form>
+        {{else}}
+        <div class="text-center text-sm text-gray-500 mb-4">已关闭密码登录，请使用企业微信登录</div>
+        {{end}}
+        {{if .wecom_enabled}}
+        <div class="mt-4 sm:mt-6 space-y-3">
+            {{if .wecom_oauth}}
+            <button id="wecomLoginBtn" type="button"
+                class="w-full border border-blue-600 text-blue-700 py-2 sm:py-3 rounded-lg font-medium hover:bg-blue-50 transition mobile-btn">
+                使用企业微信登录
+            </button>
+            {{end}}
+            {{if .wecom_web_login}}
+            <button id="wecomWebLoginBtn" type="button"
+                class="w-full border border-green-600 text-green-700 py-2 sm:py-3 rounded-lg font-medium hover:bg-green-50 transition mobile-btn">
+                使用企业微信扫码登录
+            </button>
+            {{end}}
+        </div>
+        {{end}}
+    </div>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

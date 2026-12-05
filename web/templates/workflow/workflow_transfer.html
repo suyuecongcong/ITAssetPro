@@ -1,0 +1,79 @@
+{{define "workflow_transfer.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-transfer" data-role="{{.role}}" data-roles="{{.roles_str}}">
+    {{template "_nav" .}}
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6"><a href="/workflow/pending" class="text-blue-600 hover:text-blue-800">&larr; 返回待办</a></div>
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex items-start justify-between gap-4">
+                <div class="min-w-0">
+                    <h1 class="text-xl font-bold text-gray-800 mb-1">{{.page_title}}</h1>
+                    <div class="text-sm text-gray-500">流程编号: <span class="font-medium text-gray-800">{{.workflow.ID}}</span></div>
+                    <div class="text-sm text-gray-500">当前步骤: <span class="font-medium text-gray-800">{{if .current_step_name}}{{.current_step_name}}{{else}}步骤{{.workflow.CurrentStep}}{{end}}</span></div>
+                </div>
+                <div>
+                    <span class="px-3 py-1 text-sm rounded-full bg-sky-100 text-sky-800">资产转移</span>
+                </div>
+            </div>
+
+            {{if .asset}}
+            <div class="mt-6 rounded-xl border border-gray-100 bg-gray-50 p-4 text-sm">
+                <div class="text-sm font-semibold text-gray-800 mb-3">资产信息</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div><span class="text-gray-500">资产编号：</span><span class="font-medium text-gray-900">{{.asset.AssetNo}}</span></div>
+                    <div><span class="text-gray-500">资产名称：</span><span class="font-medium text-gray-900">{{.asset.Name}}</span></div>
+                    <div><span class="text-gray-500">当前状态：</span><span class="font-medium text-gray-900">{{.asset.GetStatusName}}</span></div>
+                    <div><span class="text-gray-500">责任人：</span><span class="font-medium text-gray-900">{{if .asset.ResponsibleUser}}{{.asset.ResponsibleUser.RealName}}{{else}}-{{end}}</span></div>
+                    {{if .asset.Location}}<div><span class="text-gray-500">当前位置：</span><span class="font-medium text-gray-900">{{.asset.Location}}</span></div>{{end}}
+                </div>
+            </div>
+            {{end}}
+
+            <form id="transferWorkflowForm" class="mt-6" data-workflow-id="{{.workflow.ID}}">
+                <div class="space-y-6">
+                    <section class="rounded-xl border border-gray-100 p-4">
+                        <div class="text-sm font-semibold text-gray-800">转移申请信息</div>
+                        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-gray-700">
+                            <div><span class="text-gray-500">发起人：</span><span class="font-medium text-gray-900">{{.workflow.InitiatorName}}</span></div>
+                            <div><span class="text-gray-500">备注：</span><span id="transferRemarkView" class="font-medium text-gray-900 break-words">{{index .workflow.FormData "remark"}}</span></div>
+                        </div>
+                    </section>
+
+                    <section class="rounded-xl border border-gray-100 p-4">
+                        <div class="text-sm font-semibold text-gray-800">目标信息</div>
+                        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-gray-700">
+                            <div>
+                                <span class="text-gray-500">目标责任人：</span>
+                                <span id="transferTargetUserDisplay" class="font-medium text-gray-900">{{.target_user_name}}</span>
+                            </div>
+                            <div>
+                                <span class="text-gray-500">目标部门：</span>
+                                <span id="transferTargetDeptDisplay" class="font-medium text-gray-900">{{.target_dept_name}}</span>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <span class="text-gray-500">目标位置：</span>
+                                <span id="transferTargetLocationDisplay" class="font-medium text-gray-900 break-words">{{.target_location}}</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <div id="transferError" class="hidden alert alert-error"></div>
+                    <div class="flex justify-end gap-4">
+                        <button id="transferReject" type="button" class="btn btn-secondary">拒绝</button>
+                        <button id="transferSubmit" type="submit" class="btn btn-primary disabled:opacity-50">{{.submit_label}}</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

@@ -1,0 +1,188 @@
+{{define "finance_card.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-finance" data-role="{{.role}}" data-roles="{{.roles_str}}">
+    {{template "_nav" .}}
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6"><a href="/workflow/pending" class="text-blue-600">&larr; 返回待办</a></div>
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h1 class="text-xl font-bold text-gray-800 mb-6"><span data-role-label="finance">财务</span>建卡 - 录入财务信息</h1>
+
+            <div class="mb-8 border border-gray-200 rounded-xl p-4 bg-gray-50">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-gray-800"><span data-role-label="purchase">采购</span>录入结果</h2>
+                    <span class="text-sm text-gray-500">来自<span data-role-label="purchase">采购</span>申请</span>
+                </div>
+                <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700">
+                    <div>
+                        <dt class="text-gray-500 mb-1">合同名称 *</dt>
+                        <dd id="purchaseContractName" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">合同编号 *</dt>
+                        <dd id="purchaseContractNo" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">采购订单号</dt>
+                        <dd id="purchaseOrderNo" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商名称 *</dt>
+                        <dd id="purchaseSupplier" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商地址 *</dt>
+                        <dd id="purchaseSupplierAddress" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商联系人 *</dt>
+                        <dd id="purchaseSupplierContact" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商电话 *</dt>
+                        <dd id="purchaseSupplierPhone" class="font-medium">-</dd>
+                    </div>
+                </dl>
+                <div class="mt-4">
+                    <h3 class="text-sm font-semibold text-gray-800 mb-2">验收内容（每一项都需要显示）</h3>
+                    <ul class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-gray-700" id="purchaseCheckList">
+                        <li class="flex items-start gap-2"><span class="text-gray-500">外观检查：</span><span id="checkAppearance" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">附件检查：</span><span id="checkAttachment" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">配置检查：</span><span id="checkConfig" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">安全检查：</span><span id="checkSafety" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">售后检查：</span><span id="checkAftersale" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">功能检查：</span><span id="checkFunction" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">性能检查：</span><span id="checkPerformance" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">兼容性检查：</span><span id="checkCompatibility" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">其他检查：</span><span id="checkOther" class="flex-1">-</span></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mb-8 border border-emerald-100 rounded-xl p-4 bg-white">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-gray-800">资产管理员录入结果</h2>
+                    <span class="text-sm text-gray-500">上一步处理完成</span>
+                </div>
+                <div id="receiveResultCards" class="space-y-3 text-sm text-gray-700">
+                    <p class="text-gray-500">加载中...</p>
+                </div>
+            </div>
+
+            <div class="mb-8 border border-indigo-100 rounded-xl p-4 bg-white">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-gray-800"><span data-role-label="it_engineer">IT 分配</span>录入结果</h2>
+                    <span class="text-sm text-gray-500">上一步处理完成</span>
+                </div>
+                <div id="itAssignResultCards" class="space-y-3 text-sm text-gray-700">
+                    <p class="text-gray-500">加载中...</p>
+                </div>
+            </div>
+
+            <div class="mb-8 border border-amber-100 rounded-xl p-4 bg-white">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-gray-800"><span data-role-label="purchase">采购报销单</span>信息</h2>
+                    <span class="text-sm text-gray-500">采购报销步骤提交</span>
+                </div>
+                <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700">
+                    <div>
+                        <dt class="text-gray-500 mb-1">报销单号</dt>
+                        <dd id="reimbursementNoView" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">报销金额</dt>
+                        <dd id="reimbursementAmountView" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">报销日期</dt>
+                        <dd id="reimbursementDateView" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">合同编号</dt>
+                        <dd id="reimbursementContractNoView" class="font-medium">-</dd>
+                    </div>
+                    <div class="md:col-span-2">
+                        <dt class="text-gray-500 mb-1">附件说明</dt>
+                        <dd id="reimbursementAttachmentView" class="font-medium break-words">-</dd>
+                    </div>
+                    <div class="md:col-span-2">
+                        <dt class="text-gray-500 mb-1">采购备注</dt>
+                        <dd id="reimbursementCommentView" class="font-medium break-words">-</dd>
+                    </div>
+                </dl>
+            </div>
+            <form id="financeForm" data-workflow-id="{{.workflow.ID}}">
+  
+                <!-- 采购资产清单行模板（供 renderPurchaseAssetSummary 使用） -->
+                <template id="tpl-purchase-asset-row">
+                    <tr class="border-t border-gray-100">
+                        <td class="px-4 py-2">[[name]]</td>
+                        <td class="px-4 py-2">[[category]]</td>
+                        <td class="px-4 py-2 text-center">[[quantity]]</td>
+                        <td class="px-4 py-2 text-right">[[price]]</td>
+                        <td class="px-4 py-2">[[purchase_request_no]]</td>
+                        <td class="px-4 py-2 text-center">[[warranty_years]]</td>
+                    </tr>
+                </template>
+                <template id="financeCardTemplate">
+                    <div class="border border-gray-200 rounded-lg p-4 space-y-4" data-finance-card>
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-xs text-gray-500">资产 <span class="js-finance-order">-</span></p>
+                                <p class="text-base font-semibold text-gray-800 js-finance-name">-</p>
+                                <p class="mt-1 text-sm text-gray-500">资产编号：<span class="js-finance-asset-no">-</span></p>
+                            </div>
+                            <span class="text-sm text-gray-500 js-finance-category">-</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">财务资产编号 *</label>
+                                <input type="text" name="finance_asset_no" class="w-full px-3 py-2 border border-gray-300 rounded" required />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">资产原值 *</label>
+                                <input type="number" name="original_value" min="0" step="0.01" class="w-full px-3 py-2 border border-gray-300 rounded" required />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">折旧年限 *</label>
+                                <select name="depreciation_years" class="w-full px-3 py-2 border border-gray-300 rounded">
+                                    <option value="3">3年</option>
+                                    <option value="5">5年</option>
+                                    <option value="10">10年</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">发票号 *</label>
+                                <input type="text" name="invoice_no" class="w-full px-3 py-2 border border-gray-300 rounded" required />
+                            </div>
+                            <div class="col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">备注</label>
+                                <textarea name="finance_comment" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <div id="financeAssetCards" class="space-y-4 mb-6"></div>
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">备注</label>
+                    <textarea id="financeComment" name="comment" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg"></textarea>
+                </div>
+                <div id="financeError" class="hidden mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm"></div>
+                <div id="financeSuccess" class="hidden mb-4 p-3 bg-green-100 text-green-700 rounded-lg text-sm"></div>
+                <div class="flex justify-end gap-4">
+                    <button id="financeReject" type="button" class="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">拒绝</button>
+                    <button id="financeSubmit" type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">完成建卡</button>
+                </div>
+            </form>
+        </div>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

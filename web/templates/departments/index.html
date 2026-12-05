@@ -1,0 +1,120 @@
+{{define "departments_index.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="departments-list" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-wrap gap-4 justify-between items-center mb-6">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">{{.page_title}}</h1>
+                <p class="text-sm text-gray-500 mt-1">从企业微信同步的部门列表，可为每个部门指定负责人</p>
+            </div>
+            <div class="flex gap-3">
+                <button id="reloadDepartmentsBtn" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50">刷新列表</button>
+            </div>
+        </div>
+
+        <div id="departmentStatusBox" class="hidden mb-4 px-4 py-3 rounded-xl text-sm"></div>
+
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100">
+                <div class="flex items-center justify-between">
+                    <div class="text-sm text-gray-600">
+                        共 <span id="departmentTotalCount" class="font-semibold text-gray-900">0</span> 个部门
+                    </div>
+                </div>
+            </div>
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">部门编码</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">部门名称</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">人员数量</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">部门负责人</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">IT工程师</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">IT工程师</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="departmentTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+            </table>
+            <template id="departmentRowTemplate">
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-dept-code"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 js-dept-name"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-dept-users"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-dept-manager"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-dept-it"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        <div class="flex flex-wrap gap-3">
+                            <button class="text-blue-600 hover:text-blue-800 js-dept-set-manager" data-action="set-manager" data-dept-id="">指定负责人</button>
+                            <button class="text-blue-600 hover:text-blue-800 js-dept-set-it" data-action="set-it" data-dept-id="">指定IT工程师</button>
+                        </div>
+                    </td>
+                </tr>
+            </template>
+        </div>
+    </main>
+
+    <div id="managerModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h2 id="managerModalTitle" class="modal-title">指定部门负责人</h2>
+                    <p class="modal-subtitle">为 <span id="managerModalDeptName" class="font-semibold"></span> 指定负责人</p>
+                </div>
+                <button data-close-manager-modal class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <form id="managerForm" class="modal-body">
+                <div class="space-y-4">
+                    <div>
+                        <label class="form-label">部门负责人</label>
+                        <select id="managerSelect" class="form-select">
+                            <option value="">未指定</option>
+                        </select>
+                        <p class="text-xs text-gray-500 mt-1">选择该部门的负责人，用于流程审批</p>
+                    </div>
+                </div>
+                <div id="managerFormError" class="alert alert-error hidden" style="margin-top: 0.75rem;"></div>
+            </form>
+            <div class="modal-footer">
+                <button type="button" data-close-manager-modal class="btn btn-secondary">取消</button>
+                <button id="managerSaveBtn" type="submit" form="managerForm" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+    <div id="itEngineerModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h2 class="modal-title">指定二级部门IT工程师</h2>
+                    <p class="modal-subtitle">为 <span id="itEngineerModalDeptName" class="font-semibold"></span> 指定 IT 工程师</p>
+                </div>
+                <button data-close-it-modal class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <form id="itEngineerForm" class="modal-body">
+                <div class="space-y-4">
+                    <div>
+                        <label class="form-label">IT工程师</label>
+                        <select id="itEngineerSelect" class="form-select" multiple size="6"></select>
+                        <p class="text-xs text-gray-500 mt-1">仅二级部门支持配置；可多选。</p>
+                    </div>
+                </div>
+                <div id="itEngineerFormError" class="alert alert-error hidden" style="margin-top: 0.75rem;"></div>
+            </form>
+            <div class="modal-footer">
+                <button type="button" data-close-it-modal class="btn btn-secondary">取消</button>
+                <button id="itEngineerSaveBtn" type="submit" form="itEngineerForm" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

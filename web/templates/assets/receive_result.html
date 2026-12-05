@@ -1,0 +1,54 @@
+{{define "assets_receive_result.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <meta http-equiv="refresh" content="3;url={{.redirect_url}}" />
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-8" data-page="asset-receive-result">
+    <main class="w-full max-w-2xl">
+        <div class="bg-white rounded-2xl shadow-sm p-8">
+            <h1 class="text-2xl font-bold text-gray-800 mb-2">{{.title}}</h1>
+            <p class="text-base text-gray-600 mb-8">{{.message}}</p>
+
+            <div class="mb-8 rounded-xl border border-gray-200 p-5 space-y-3 text-base text-gray-700">
+                <div class="flex justify-between gap-3">
+                    <span class="text-gray-500">资产编号</span>
+                    <span class="font-medium">{{.asset.AssetNo}}</span>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <span class="text-gray-500">资产名称</span>
+                    <span class="font-medium">{{.asset.Name}}</span>
+                </div>
+            </div>
+
+            <div class="text-sm text-gray-500">
+                <span id="redirectCountdown">3</span> 秒后自动跳转首页，如未跳转请点击
+                <a href="{{.redirect_url}}" class="text-blue-600 hover:text-blue-800">返回首页</a>
+            </div>
+
+            <div class="mt-8 text-xs text-gray-400">事件ID：{{.event_id}}</div>
+        </div>
+    </main>
+
+    <script>
+      (function () {
+        var seconds = 3;
+        var el = document.getElementById('redirectCountdown');
+        var redirectUrl = '{{.redirect_url}}';
+        var timer = setInterval(function () {
+          seconds -= 1;
+          if (el) el.textContent = String(seconds);
+          if (seconds <= 0) {
+            clearInterval(timer);
+            window.location.href = redirectUrl;
+          }
+        }, 1000);
+      })();
+    </script>
+</body>
+</html>
+{{end}}

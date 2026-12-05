@@ -1,0 +1,513 @@
+{{define "admin_api_store.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="admin-api-store" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <!-- 标题 -->
+        <section class="bg-white rounded-2xl shadow-sm p-6">
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <p class="text-xs uppercase text-sky-500">系统管理</p>
+                    <h1 class="text-2xl font-bold text-gray-900 mt-2">API 开放平台</h1>
+                    <p class="text-sm text-gray-500 mt-2">管理 API 密钥、查看接口文档、调用日志与使用统计。</p>
+                </div>
+                <a href="/admin" class="btn btn-secondary btn-sm">返回</a>
+            </div>
+        </section>
+
+        <!-- 概览卡片 -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl shadow-sm p-4 text-center">
+                <div class="text-2xl font-bold text-gray-900" id="statTotal">0</div>
+                <div class="text-xs text-gray-500 mt-1">总调用量</div>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm p-4 text-center">
+                <div class="text-2xl font-bold text-sky-600" id="stat24h">0</div>
+                <div class="text-xs text-gray-500 mt-1">24h 调用</div>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm p-4 text-center">
+                <div class="text-2xl font-bold text-emerald-600" id="statSuccess">0</div>
+                <div class="text-xs text-gray-500 mt-1">成功次数</div>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm p-4 text-center">
+                <div class="text-2xl font-bold text-amber-600" id="statAvgLatency">0ms</div>
+                <div class="text-xs text-gray-500 mt-1">平均延迟</div>
+            </div>
+        </section>
+
+        <!-- Tab 导航 -->
+        <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+            <div class="border-b border-gray-200">
+                <nav class="flex -mb-px">
+                    <button onclick="switchTab('keys')" class="tab-btn active px-6 py-3 text-sm font-medium border-b-2 border-sky-500 text-sky-600" data-tab="keys">API 密钥</button>
+                    <button onclick="switchTab('docs')" class="tab-btn px-6 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="docs">接口文档</button>
+                    <button onclick="switchTab('logs')" class="tab-btn px-6 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="logs">调用日志</button>
+                    <button onclick="switchTab('stats')" class="tab-btn px-6 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="stats">使用统计</button>
+                    <button onclick="switchTab('device')" class="tab-btn px-6 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700" data-tab="device">第三方API</button>
+                </nav>
+            </div>
+
+            <!-- Tab 1: API 密钥管理 -->
+            <div id="tab-keys" class="tab-content p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-gray-900">API 密钥列表</h2>
+                    <button onclick="showCreateModal()" class="btn btn-primary btn-sm">+ 创建密钥</button>
+                </div>
+                <div id="keysStatus" class="alert hidden"></div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-100 text-left text-gray-500">
+                                <th class="pb-3 pr-4 font-medium">名称</th>
+                                <th class="pb-3 pr-4 font-medium">Key 前缀</th>
+                                <th class="pb-3 pr-4 font-medium">权限</th>
+                                <th class="pb-3 pr-4 font-medium">资产类别</th>
+                                <th class="pb-3 pr-4 font-medium">限流</th>
+                                <th class="pb-3 pr-4 font-medium">状态</th>
+                                <th class="pb-3 pr-4 font-medium">过期时间</th>
+                                <th class="pb-3 pr-4 font-medium">最后使用</th>
+                                <th class="pb-3 font-medium">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="keysTableBody"></tbody>
+                    </table>
+                </div>
+                <div id="keysEmpty" class="text-center py-8 text-gray-400 hidden">暂无 API 密钥，点击上方按钮创建</div>
+            </div>
+
+            <!-- Tab 2: 接口文档 -->
+            <div id="tab-docs" class="tab-content p-6 space-y-6 hidden">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-gray-900">可用 API 端点</h2>
+                    <div class="flex gap-2">
+                        <button onclick="filterDocs('all')" class="docs-filter-btn text-xs px-3 py-1 rounded-full bg-sky-100 text-sky-700" data-filter="all">全部</button>
+                        <button onclick="filterDocs('GET')" class="docs-filter-btn text-xs px-3 py-1 rounded-full bg-gray-100 text-gray-600" data-filter="GET">GET</button>
+                        <button onclick="filterDocs('POST')" class="docs-filter-btn text-xs px-3 py-1 rounded-full bg-gray-100 text-gray-600" data-filter="POST">POST</button>
+                    </div>
+                </div>
+                <div id="docsContainer" class="space-y-4"></div>
+                <!-- 在线测试 -->
+                <div class="border-t border-gray-100 pt-6">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-3">在线测试</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">选择 Key</label>
+                            <select id="testKeyId" class="form-select w-full"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">Method</label>
+                            <select id="testMethod" class="form-select w-full">
+                                <option value="GET">GET</option>
+                                <option value="POST">POST</option>
+                                <option value="PUT">PUT</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">路径</label>
+                            <input id="testPath" class="form-input w-full" placeholder="/assets" value="/assets">
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="runTest()" class="btn btn-primary btn-sm w-full">发送请求</button>
+                        </div>
+                    </div>
+                    <div id="testResult" class="mt-4 hidden">
+                        <div class="bg-gray-900 rounded-xl p-4 text-xs font-mono whitespace-pre-wrap overflow-x-auto max-h-64 overflow-y-auto text-emerald-400"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: 调用日志 -->
+            <div id="tab-logs" class="tab-content p-6 space-y-4 hidden">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-gray-900">调用日志</h2>
+                    <button onclick="loadLogs()" class="btn btn-secondary btn-sm">刷新</button>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <select id="logKeyFilter" class="form-select w-40">
+                        <option value="">全部 Key</option>
+                    </select>
+                    <select id="logMethodFilter" class="form-select w-28">
+                        <option value="">全部</option>
+                        <option value="GET">GET</option>
+                        <option value="POST">POST</option>
+                    </select>
+                    <input type="date" id="logStartDate" class="form-input w-36">
+                    <input type="date" id="logEndDate" class="form-input w-36">
+                    <button onclick="loadLogs()" class="btn btn-secondary btn-sm">筛选</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-100 text-left text-gray-500">
+                                <th class="pb-3 pr-4 font-medium">时间</th>
+                                <th class="pb-3 pr-4 font-medium">Key</th>
+                                <th class="pb-3 pr-4 font-medium">Method</th>
+                                <th class="pb-3 pr-4 font-medium">路径</th>
+                                <th class="pb-3 pr-4 font-medium">状态码</th>
+                                <th class="pb-3 pr-4 font-medium">延迟</th>
+                                <th class="pb-3 font-medium">IP</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logsTableBody"></tbody>
+                    </table>
+                </div>
+                <div id="logsPagination" class="flex items-center justify-between text-sm text-gray-500"></div>
+            </div>
+
+            <!-- Tab 4: 使用统计 -->
+            <div id="tab-stats" class="tab-content p-6 space-y-6 hidden">
+                <h2 class="text-lg font-semibold text-gray-900">使用统计</h2>
+                <!-- 按 Key 统计 -->
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-700 mb-3">按密钥统计</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="border-b border-gray-100 text-left text-gray-500">
+                                    <th class="pb-3 pr-4 font-medium">密钥名称</th>
+                                    <th class="pb-3 pr-4 font-medium">调用次数</th>
+                                    <th class="pb-3 pr-4 font-medium">成功</th>
+                                    <th class="pb-3 pr-4 font-medium">失败</th>
+                                    <th class="pb-3 font-medium">平均延迟</th>
+                                </tr>
+                            </thead>
+                            <tbody id="statsByKeysBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <!-- 按端点统计 -->
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-700 mb-3">按端点统计</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="border-b border-gray-100 text-left text-gray-500">
+                                    <th class="pb-3 pr-4 font-medium">端点</th>
+                                    <th class="pb-3 pr-4 font-medium">调用次数</th>
+                                    <th class="pb-3 pr-4 font-medium">成功</th>
+                                    <th class="pb-3 font-medium">平均延迟</th>
+                                </tr>
+                            </thead>
+                            <tbody id="statsByEndpointsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <!-- 每日趋势 -->
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-700 mb-3">最近 7 天趋势</h3>
+                    <div id="dailyTrend" class="space-y-1"></div>
+                </div>
+            </div>
+
+            <!-- Tab 5: 第三方 API 管理 -->
+            <div id="tab-device" class="tab-content p-6 space-y-4 hidden">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-gray-900">第三方 API 配置</h2>
+                    <button onclick="showExtAPIModal()" class="btn btn-primary btn-sm">+ 添加接口</button>
+                </div>
+                <p class="text-xs text-gray-400">配置外部 API 地址，支持 {sn} 等占位符。每个接口可附带数据处理脚本，调用时自动获取数据并可通过脚本处理后同步到资产。</p>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-100 text-left text-gray-500">
+                                <th class="pb-3 pr-4 font-medium">名称</th>
+                                <th class="pb-3 pr-4 font-medium">API 地址模板</th>
+                                <th class="pb-3 pr-4 font-medium">脚本</th>
+                                <th class="pb-3 pr-4 font-medium">超时</th>
+                                <th class="pb-3 pr-4 font-medium">状态</th>
+                                <th class="pb-3 font-medium">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="extAPITableBody"></tbody>
+                    </table>
+                </div>
+                <div id="extAPIEmpty" class="text-center py-8 text-gray-400 hidden">暂无第三方 API 配置，点击上方按钮添加</div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 第三方 API 编辑弹窗 -->
+    <div id="extAPIModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden overflow-y-auto" onclick="if(event.target===this)closeExtAPIModal()">
+        <div class="flex items-start justify-center min-h-screen py-8 px-4">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl relative" style="max-height:none;">
+                <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white rounded-t-2xl z-10">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-violet-100 flex items-center justify-center">
+                            <svg class="w-5 h-5 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
+                        </div>
+                        <div>
+                            <h3 id="extAPIModalTitle" class="text-base font-semibold text-gray-900">添加第三方 API</h3>
+                            <p class="text-xs text-gray-400">配置外部 API 地址和数据处理脚本</p>
+                        </div>
+                    </div>
+                    <button onclick="closeExtAPIModal()" class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition text-xl">&times;</button>
+                </div>
+                <div class="px-6 py-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">名称 <span class="text-red-400">*</span></label>
+                            <input id="extAPIName" class="form-input w-full text-sm" placeholder="如：设备硬件查询">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">用途描述</label>
+                            <input id="extAPIDesc" class="form-input w-full text-sm" placeholder="简要说明">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-gray-500 mb-1">API 地址模板 <span class="text-red-400">*</span></label>
+                            <input id="extAPIURL" class="form-input w-full text-sm font-mono" placeholder="http://127.0.0.1:8081/api/v1/device/{sn}">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">超时（秒）</label>
+                            <input id="extAPITimeout" type="number" class="form-input w-full text-sm" value="10">
+                        </div>
+                    </div>
+                    <div class="flex gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">请求方式</label>
+                            <select id="extAPIMethod" class="form-select text-sm w-24">
+                                <option value="GET">GET</option>
+                                <option value="POST">POST</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">启用</label>
+                            <select id="extAPIEnabled" class="form-select text-sm w-24">
+                                <option value="true">启用</option>
+                                <option value="false">禁用</option>
+                            </select>
+                        </div>
+                    </div>
+                    <!-- 自定义请求头 -->
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">自定义请求头 <span class="text-gray-400">（可选，JSON 格式）</span></label>
+                        <textarea id="extAPIHeaders" class="form-input w-full text-sm font-mono h-20 resize-y" placeholder='{"X-API-Key":"your-key-here","Authorization":"Bearer token"}'></textarea>
+                        <p class="text-xs text-gray-400 mt-1">用于 API Key 认证、Bearer Token 等，JSON 对象格式</p>
+                    </div>
+                </div>
+                <!-- 脚本区域 -->
+                <div class="px-6 py-4 border-t border-gray-100">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-1 h-4 rounded-full bg-violet-500"></span>
+                            <span class="text-sm font-semibold text-gray-700">数据处理脚本</span>
+                            <span class="text-xs text-gray-400">（可选）</span>
+                        </div>
+                        <select id="extAPIScriptType" class="form-select text-xs w-32">
+                            <option value="python">Python</option>
+                            <option value="powershell">PowerShell</option>
+                            <option value="bash">Bash</option>
+                        </select>
+                    </div>
+                    <p class="text-xs text-gray-400 mb-2">脚本通过 stdin 接收外部 API 的 JSON 数据，stdout 输出处理后的 JSON。输出字段：cpu, memory, storage, gpu, screen, other, hostname</p>
+                    <textarea id="extAPIScriptContent" class="w-full h-48 p-4 text-sm font-mono bg-gray-900 text-emerald-400 rounded-xl border border-gray-700 focus:ring-2 focus:ring-violet-300 focus:border-violet-500 resize-y" spellcheck="false" placeholder="import json, sys&#10;data = json.load(sys.stdin)&#10;print(json.dumps({...}))"></textarea>
+                </div>
+                <!-- 底部 -->
+                <div class="px-6 py-4 border-t border-gray-100 flex items-center justify-between sticky bottom-0 bg-white rounded-b-2xl">
+                    <button onclick="testExtAPI()" class="text-xs text-violet-600 hover:text-violet-800">测试接口</button>
+                    <div class="flex gap-2">
+                        <button onclick="closeExtAPIModal()" class="btn btn-secondary btn-sm">取消</button>
+                        <button onclick="submitExtAPI()" class="btn btn-primary btn-sm">保存</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建/编辑 Key 弹窗 -->
+    <div id="keyModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden overflow-y-auto" onclick="if(event.target===this)closeKeyModal()">
+        <div class="flex items-start justify-center min-h-screen py-8 px-4">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl relative" style="max-height:none;">
+                <!-- 弹窗头部 -->
+                <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white rounded-t-2xl z-10">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-sky-100 flex items-center justify-center">
+                            <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+                        </div>
+                        <div>
+                            <h3 id="keyModalTitle" class="text-base font-semibold text-gray-900">创建 API 密钥</h3>
+                            <p class="text-xs text-gray-400" id="keyModalSubtitle">为外部系统分配独立的访问密钥</p>
+                        </div>
+                    </div>
+                    <button onclick="closeKeyModal()" class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition text-xl">&times;</button>
+                </div>
+
+                <!-- 创建成功展示 -->
+                <div id="keyResultBox" class="hidden px-6 py-5">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-5 space-y-3">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <span class="text-sm font-semibold text-emerald-800">API Key 创建成功</span>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
+                            <svg class="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"></path></svg>
+                            <span class="text-xs text-amber-700">此密钥仅显示一次，关闭弹窗后将无法再次查看。请立即复制保存到安全位置。</span>
+                        </div>
+                        <div class="relative">
+                            <code id="keyResultPlain" class="block bg-white px-4 py-3 rounded-lg text-sm font-mono break-all border border-emerald-200 select-all"></code>
+                            <button onclick="copyKey()" id="copyKeyBtn" class="absolute top-2 right-2 px-3 py-1 text-xs font-medium rounded-md bg-sky-500 text-white hover:bg-sky-600 transition">复制</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 表单区域 -->
+                <div id="keyFormArea">
+                    <!-- 基本信息 -->
+                    <div class="px-6 py-4 space-y-3">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="w-1 h-4 rounded-full bg-sky-500"></span>
+                            <span class="text-sm font-semibold text-gray-700">基本信息</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-500 mb-1">密钥名称 <span class="text-red-400">*</span></label>
+                                <input id="keyName" class="form-input w-full text-sm" placeholder="如：硬件扫描工具">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-500 mb-1">用途描述</label>
+                                <input id="keyDesc" class="form-input w-full text-sm" placeholder="简要说明用途">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-500 mb-1">限流 (次/分)</label>
+                                <select id="keyRateLimit" class="form-select w-full text-sm">
+                                    <option value="10">10</option>
+                                    <option value="30">30</option>
+                                    <option value="60" selected>60</option>
+                                    <option value="120">120</option>
+                                    <option value="300">300</option>
+                                    <option value="600">600</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-500 mb-1">过期时间</label>
+                                <input id="keyExpires" type="date" class="form-input w-full text-sm">
+                            </div>
+                            <div class="flex items-end">
+                                <button onclick="document.getElementById('keyExpires').value=''" class="text-xs text-gray-400 hover:text-gray-600 whitespace-nowrap">清空=永不过期</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 权限配置 -->
+                    <div class="px-6 py-4 border-t border-gray-100">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-1 h-4 rounded-full bg-violet-500"></span>
+                                <span class="text-sm font-semibold text-gray-700">权限配置</span>
+                                <span id="scopeCount" class="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">0 / 0</span>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="selectReadScopes()" class="text-xs px-2 py-0.5 rounded bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition">只选查询</button>
+                                <button onclick="selectAllScopes()" class="text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-600 hover:bg-sky-100 transition">全选</button>
+                                <button onclick="deselectAllScopes()" class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-500 hover:bg-gray-200 transition">清空</button>
+                            </div>
+                        </div>
+                        <div id="scopeSelector" class="space-y-2"></div>
+                    </div>
+
+                    <!-- 资产类别白名单 -->
+                    <div class="px-6 py-4 border-t border-gray-100">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-1 h-4 rounded-full bg-emerald-500"></span>
+                                <span class="text-sm font-semibold text-gray-700">可访问资产类别</span>
+                                <span id="assetCategoryCount" class="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">0 / 0</span>
+                            </div>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="selectAllAssetCategories()" class="text-xs px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">全部类别</button>
+                                <button type="button" onclick="deselectAllAssetCategories()" class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-500 hover:bg-gray-200 transition">清空</button>
+                            </div>
+                        </div>
+                        <div id="assetCategorySelector" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- 底部按钮 -->
+                <div id="keyFormFooter" class="px-6 py-4 border-t border-gray-100 flex items-center justify-between sticky bottom-0 bg-white rounded-b-2xl">
+                    <div class="text-xs text-gray-400">创建后可随时编辑或撤销密钥</div>
+                    <div class="flex gap-2">
+                        <button onclick="closeKeyModal()" class="btn btn-secondary btn-sm">取消</button>
+                        <button onclick="submitKey()" class="btn btn-primary btn-sm" id="keySubmitBtn">
+                            <span class="flex items-center gap-1.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                                创建
+                            </span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{template "_scripts" .}}
+    <script>
+    const SCOPES = {{toJson .scopes}};
+    const ASSET_CATEGORIES = {{toJson .asset_categories}};
+    const ALL_ENDPOINTS = [
+        // 资产管理
+        {method:"GET",path:"/open/v1/assets",scope:"assets:read",desc:"资产列表",group:"资产管理",params:"page, page_size, keyword, status, category"},
+        {method:"GET",path:"/open/v1/assets/:id",scope:"assets:read",desc:"资产详情",group:"资产管理",params:"id"},
+        {method:"GET",path:"/open/v1/assets/count",scope:"assets:read",desc:"资产计数",group:"资产管理",params:"status, category"},
+        {method:"GET",path:"/open/v1/assets/by-sn/:sn",scope:"assets:read",desc:"按序列号查询资产",group:"资产管理",params:"sn"},
+        {method:"GET",path:"/open/v1/assets/by-sn/:sn/assignee-history",scope:"assets:assignee-history:read",desc:"按序列号查询领用人变化历史",group:"资产管理",params:"sn"},
+        {method:"PUT",path:"/open/v1/assets/by-sn/:sn/specifications",scope:"assets:specifications:write",desc:"按序列号回写硬件规格",group:"资产管理",params:"sn; body: cpu, memory, storage, gpu"},
+        {method:"GET",path:"/open/v1/flows",scope:"flows:read",desc:"流程列表",group:"资产管理",params:"page, page_size, asset_id"},
+        {method:"GET",path:"/open/v1/flows/stats",scope:"flows:read",desc:"流程统计",group:"资产管理",params:"-"},
+        {method:"POST",path:"/open/v1/push/asset",scope:"assets:write",desc:"推送资产数据",group:"资产管理",params:"asset_no, name, category, brand, model, sn, status"},
+        // 维修管理
+        {method:"GET",path:"/open/v1/repairs",scope:"repairs:read",desc:"维修列表",group:"维修管理",params:"status, limit"},
+        {method:"GET",path:"/open/v1/repairs/stats",scope:"repairs:read",desc:"维修统计",group:"维修管理",params:"-"},
+        {method:"POST",path:"/open/v1/push/repair",scope:"repairs:write",desc:"推送维修工单",group:"维修管理",params:"asset_id, asset_no, description, applicant_id"},
+        // 通用资产
+        {method:"GET",path:"/open/v1/general/items",scope:"general:read",desc:"通用资产列表",group:"通用资产",params:"page, page_size, category, keyword"},
+        {method:"GET",path:"/open/v1/general/orders",scope:"general:read",desc:"通用资产订单",group:"通用资产",params:"page, page_size, order_type, status"},
+        {method:"POST",path:"/open/v1/push/general-item",scope:"general:write",desc:"推送通用资产",group:"通用资产",params:"name, category, brand, model, unit"},
+        // 无形资产
+        {method:"GET",path:"/open/v1/intangible-assets",scope:"intangible:read",desc:"无形资产列表",group:"无形资产",params:"page, page_size, category, keyword, status"},
+        {method:"GET",path:"/open/v1/intangible-assets/expiring",scope:"intangible:read",desc:"即将到期查询",group:"无形资产",params:"days (默认30)"},
+        {method:"POST",path:"/open/v1/push/intangible-asset",scope:"intangible:write",desc:"推送无形资产",group:"无形资产",params:"name, category, version, license_key, purchase_price"},
+        // 行政资产
+        {method:"GET",path:"/open/v1/admin-assets",scope:"admin_asset:read",desc:"行政资产列表",group:"行政资产",params:"page, page_size, category, status, keyword"},
+        {method:"POST",path:"/open/v1/push/admin-asset",scope:"admin_asset:write",desc:"推送行政资产",group:"行政资产",params:"name, category, brand, model, status, location, purchase_price"},
+        // 组织架构
+        {method:"GET",path:"/open/v1/departments",scope:"departments:read",desc:"部门列表",group:"组织架构",params:"-"},
+        {method:"GET",path:"/open/v1/users",scope:"users:read",desc:"用户列表",group:"组织架构",params:"keyword, role, limit"},
+        // 供应商
+        {method:"GET",path:"/open/v1/suppliers",scope:"suppliers:read",desc:"供应商列表",group:"供应商",params:"keyword, limit"},
+        {method:"POST",path:"/open/v1/push/supplier",scope:"suppliers:write",desc:"推送供应商",group:"供应商",params:"name, contact, phone, address"},
+        // 盘点
+        {method:"GET",path:"/open/v1/inventory/plans",scope:"inventory:read",desc:"盘点计划",group:"库存盘点",params:"status, limit"},
+        {method:"GET",path:"/open/v1/inventory/stats",scope:"inventory:read",desc:"盘点统计",group:"库存盘点",params:"plan_id"},
+        // 工作流
+        {method:"GET",path:"/open/v1/workflows/pending",scope:"workflows:read",desc:"待办列表",group:"工作流",params:"page, page_size, business_type"},
+        {method:"GET",path:"/open/v1/workflows/stats",scope:"workflows:read",desc:"工作流统计",group:"工作流",params:"-"},
+        // 类别
+        {method:"GET",path:"/open/v1/categories",scope:"categories:read",desc:"资产类别",group:"系统配置",params:"type"},
+        // 统计
+        {method:"GET",path:"/open/v1/dashboard/finance-trend",scope:"dashboard:read",desc:"财务趋势",group:"统计报表",params:"-"},
+        {method:"GET",path:"/open/v1/dashboard/data-panel",scope:"dashboard:read",desc:"数据面板",group:"统计报表",params:"-"},
+        // 日志
+        {method:"GET",path:"/open/v1/logs",scope:"logs:read",desc:"操作日志",group:"系统配置",params:"page, page_size, op_type, start_date, end_date"},
+        // 通用推送
+        {method:"POST",path:"/open/v1/push/raw",scope:"push:data",desc:"推送原始 JSON",group:"数据推送",params:"source, payload"},
+        // 端点发现
+        {method:"GET",path:"/open/v1/endpoints",scope:"-",desc:"端点发现",group:"系统",params:"-"},
+        // 设备查询
+        {method:"GET",path:"/open/v1/device/:sn",scope:"device:lookup",desc:"查询设备硬件信息（代理）",group:"设备查询",params:"sn"},
+        {method:"POST",path:"/open/v1/device/:sn/sync",scope:"device:lookup",desc:"同步设备硬件信息到资产",group:"设备查询",params:"sn"},
+    ];
+    </script>
+    <script src="/static/js/app-api-store.js"></script>
+</body>
+</html>
+{{end}}

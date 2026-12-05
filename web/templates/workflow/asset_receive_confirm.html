@@ -1,0 +1,402 @@
+{{define "asset_receive_confirm.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-asset-receive-confirm" data-role="{{.role}}" data-roles="{{.roles_str}}" data-user-id="{{.user.ID}}" data-workflow-step="{{.workflow.CurrentStep}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-4 flex items-center gap-2 text-sm text-gray-600">
+            <a class="text-blue-600" href="/workflow/pending">&larr; 返回待办</a>
+            <span class="text-gray-400">|</span>
+            <span>流程号：{{.workflow.ID}}</span>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="bg-gray-50 px-6 py-5 text-gray-900 border-b border-gray-100">
+                <p class="text-xs uppercase tracking-wide text-gray-500">资产领用确认</p>
+                <div class="flex items-center justify-between mt-1">
+                    <div>
+                        <h1 class="text-xl font-semibold">{{if ge .workflow.CurrentStep 3}}审核修正并完成领用{{else}}确认领取资产{{end}}</h1>
+                        <p class="text-sm text-gray-600">{{if ge .workflow.CurrentStep 3}}责任人已提交资产修正，请审核后确认，系统将自动更新资产字段并完成领用。{{else}}确认后资产将转为在用并归属当前责任人/部门；如信息有误可填写修正后提交资产管理员审核。{{end}}</p>
+                    </div>
+                    {{if and .role (ne .role "admin")}}
+                    <div class="text-right text-sm text-gray-600 space-y-0.5">
+                    </div>
+                    {{end}}
+                </div>
+            </div>
+
+            <div class="p-6 space-y-6">
+                {{if .asset}}
+                <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div class="lg:col-span-2 bg-gray-50 border border-gray-100 rounded-xl p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div class="space-y-1">
+                                <p class="text-xs text-gray-500">资产编号</p>
+                                <p class="text-xl font-semibold text-gray-900">{{.asset.AssetNo}}</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                                <span class="px-2 py-1 rounded-full bg-white text-gray-800 border border-gray-200">{{.asset.GetOwnershipName}}</span>
+                                <span class="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">待领用</span>
+                                <span class="px-2 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100">{{.asset.GetCategoryName}}</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-gray-800">
+                            <div><span class="text-gray-500">资产归属：</span>{{.asset.GetOwnershipName}}</div>
+                            <div><span class="text-gray-500">名称：</span>{{.asset.Name}}</div>
+                            <div><span class="text-gray-500">品牌/型号：</span>{{if .asset.Brand}}{{.asset.Brand}}{{else}}-{{end}} / {{if .asset.Model}}{{.asset.Model}}{{else}}-{{end}}</div>
+                            <div><span class="text-gray-500">序列号 SN：</span>{{if .asset.SN}}{{.asset.SN}}{{else}}-{{end}}</div>
+                            <div><span class="text-gray-500">位置：</span>{{if .asset.PendingLocation}}{{.asset.PendingLocation}}{{else}}-{{end}}</div>
+                            <div><span class="text-gray-500">待领用人：</span>{{if .asset.PendingUser}}{{.asset.PendingUser.RealName}}{{else}}-{{end}}</div>
+                            <div><span class="text-gray-500">待领用部门：</span>{{if .asset.PendingDepartment}}{{.asset.PendingDepartment.Name}}{{else}}-{{end}}</div>
+                        </div>
+                    </div>
+
+                    <div class="border border-gray-100 rounded-xl p-4 space-y-3 bg-gray-50">
+                        <h3 class="text-sm font-semibold text-gray-800">配置概览</h3>
+                        <div class="space-y-2 text-sm text-gray-800">
+                            <p class="flex justify-between"><span class="text-gray-500">CPU</span><span>{{if .asset.Specifications.CPU}}{{.asset.Specifications.CPU}}{{else}}-{{end}}</span></p>
+                            <p class="flex justify-between"><span class="text-gray-500">内存</span><span>{{if .asset.Specifications.Memory}}{{.asset.Specifications.Memory}}{{else}}-{{end}}</span></p>
+                            <p class="flex justify-between"><span class="text-gray-500">存储</span><span>{{if .asset.Specifications.Storage}}{{.asset.Specifications.Storage}}{{else}}-{{end}}</span></p>
+                            <p class="flex justify-between"><span class="text-gray-500">显卡</span><span>{{if .asset.Specifications.GPU}}{{.asset.Specifications.GPU}}{{else}}-{{end}}</span></p>
+                            <p class="flex justify-between"><span class="text-gray-500">其他</span><span>{{if .asset.Specifications.Other}}{{.asset.Specifications.Other}}{{else}}-{{end}}</span></p>
+                        </div>
+                    </div>
+                </section>
+                {{else}}
+                <div class="p-4 rounded-lg bg-red-50 text-red-700">未找到资产信息，请联系管理员。</div>
+                {{end}}
+
+                {{if ge .workflow.CurrentStep 2}}
+                <section class="border border-amber-100 bg-amber-50/50 rounded-xl p-4 space-y-3">
+                    <div>
+                        <h3 class="text-sm font-semibold text-amber-800">资产信息修正（可选）</h3>
+                        <p class="text-xs text-amber-700 mt-1">{{if ge .workflow.CurrentStep 3}}可在责任人提交基础上继续修正；确认后将按最终内容更新资产并完成领用。{{else}}如实物信息与系统不一致，请填写正确字段；提交后会流转给分配人复核，同意后自动更新资产并完成领用。{{end}}</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1" for="correctionName">资产名称</label>
+                            <input id="correctionName" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="{{with index $.workflow.FormData `asset_receive_correction`}}{{if index . `name`}}{{index . `name`}}{{else}}{{if $.asset}}{{$.asset.Name}}{{end}}{{end}}{{else}}{{if $.asset}}{{$.asset.Name}}{{end}}{{end}}" data-original="{{if $.asset}}{{$.asset.Name}}{{end}}">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1" for="correctionLocation">存放位置</label>
+                            <input id="correctionLocation" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="{{with index $.workflow.FormData `asset_receive_correction`}}{{if index . `location`}}{{index . `location`}}{{else}}{{if $.asset}}{{if $.asset.PendingLocation}}{{$.asset.PendingLocation}}{{else}}{{$.asset.Location}}{{end}}{{end}}{{end}}{{else}}{{if $.asset}}{{if $.asset.PendingLocation}}{{$.asset.PendingLocation}}{{else}}{{$.asset.Location}}{{end}}{{end}}{{end}}" data-original="{{if $.asset}}{{if $.asset.PendingLocation}}{{$.asset.PendingLocation}}{{else}}{{$.asset.Location}}{{end}}{{end}}">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1" for="correctionBrand">品牌</label>
+                            <input id="correctionBrand" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="{{with index $.workflow.FormData `asset_receive_correction`}}{{if index . `brand`}}{{index . `brand`}}{{else}}{{if $.asset}}{{$.asset.Brand}}{{end}}{{end}}{{else}}{{if $.asset}}{{$.asset.Brand}}{{end}}{{end}}" data-original="{{if $.asset}}{{$.asset.Brand}}{{end}}">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1" for="correctionModel">型号</label>
+                            <input id="correctionModel" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="{{with index $.workflow.FormData `asset_receive_correction`}}{{if index . `model`}}{{index . `model`}}{{else}}{{if $.asset}}{{$.asset.Model}}{{end}}{{end}}{{else}}{{if $.asset}}{{$.asset.Model}}{{end}}{{end}}" data-original="{{if $.asset}}{{$.asset.Model}}{{end}}">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs text-gray-600 mb-1" for="correctionSN">序列号 SN</label>
+                            <input id="correctionSN" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="{{with index $.workflow.FormData `asset_receive_correction`}}{{if index . `sn`}}{{index . `sn`}}{{else}}{{if $.asset}}{{$.asset.SN}}{{end}}{{end}}{{else}}{{if $.asset}}{{$.asset.SN}}{{end}}{{end}}" data-original="{{if $.asset}}{{$.asset.SN}}{{end}}">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1" for="correctionCPU">CPU</label>
+                            <input id="correctionCPU" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="{{with index $.workflow.FormData `asset_receive_correction`}}{{if index . `cpu`}}{{index . `cpu`}}{{else}}{{if $.asset}}{{$.asset.Specifications.CPU}}{{end}}{{end}}{{else}}{{if $.asset}}{{$.asset.Specifications.CPU}}{{end}}{{end}}" data-original="{{if $.asset}}{{$.asset.Specifications.CPU}}{{end}}">
+                        </div>
+                        <div class="space-y-2" data-spec-field="memory">
+                            <div class="flex items-center justify-between">
+                                <label class="block text-xs text-gray-600" for="correctionMemory">内存</label>
+                                <button type="button" class="text-xs text-blue-600 hover:text-blue-700" data-spec-add="memory">+ 添加一行</button>
+                            </div>
+                            <div id="correctionMemoryList" data-spec-list="memory" data-original="{{if $.asset}}{{$.asset.Specifications.Memory}}{{end}}" data-current="{{with index $.workflow.FormData `asset_receive_correction`}}{{if index . `memory`}}{{index . `memory`}}{{end}}{{end}}"></div>
+                            <p class="text-xs text-gray-500">当前配置：{{if $.asset}}{{if $.asset.Specifications.Memory}}{{$.asset.Specifications.Memory}}{{else}}-{{end}}{{else}}-{{end}}</p>
+                        </div>
+                        <div class="space-y-2" data-spec-field="storage">
+                            <div class="flex items-center justify-between">
+                                <label class="block text-xs text-gray-600" for="correctionStorage">存储</label>
+                                <button type="button" class="text-xs text-blue-600 hover:text-blue-700" data-spec-add="storage">+ 添加一行</button>
+                            </div>
+                            <div id="correctionStorageList" data-spec-list="storage" data-original="{{if $.asset}}{{$.asset.Specifications.Storage}}{{end}}" data-current="{{with index $.workflow.FormData `asset_receive_correction`}}{{if index . `storage`}}{{index . `storage`}}{{end}}{{end}}"></div>
+                            <p class="text-xs text-gray-500">当前配置：{{if $.asset}}{{if $.asset.Specifications.Storage}}{{$.asset.Specifications.Storage}}{{else}}-{{end}}{{else}}-{{end}}</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1" for="correctionGPU">显卡</label>
+                            <input id="correctionGPU" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="{{with index $.workflow.FormData `asset_receive_correction`}}{{if index . `gpu`}}{{index . `gpu`}}{{else}}{{if $.asset}}{{$.asset.Specifications.GPU}}{{end}}{{end}}{{else}}{{if $.asset}}{{$.asset.Specifications.GPU}}{{end}}{{end}}" data-original="{{if $.asset}}{{$.asset.Specifications.GPU}}{{end}}">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs text-gray-600 mb-1" for="correctionOther">其他</label>
+                            <input id="correctionOther" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="{{with index $.workflow.FormData `asset_receive_correction`}}{{if index . `other`}}{{index . `other`}}{{else}}{{if $.asset}}{{$.asset.Specifications.Other}}{{end}}{{end}}{{else}}{{if $.asset}}{{$.asset.Specifications.Other}}{{end}}{{end}}" data-original="{{if $.asset}}{{$.asset.Specifications.Other}}{{end}}">
+                        </div>
+                    </div>
+                </section>
+                {{end}}
+
+                {{if ge .workflow.CurrentStep 3}}
+                <section class="border border-blue-100 bg-blue-50/50 rounded-xl p-4 space-y-3">
+                    <div>
+                        <h3 class="text-sm font-semibold text-blue-800">责任人提交的修正信息</h3>
+                        <p class="text-xs text-blue-700 mt-1">同意后将自动更新资产字段并完成领用；驳回将终止当前流程。</p>
+                    </div>
+                    {{with index .workflow.FormData "asset_receive_correction"}}
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-gray-800">
+                        <div><span class="text-gray-500">资产名称：</span>{{if index . "name"}}{{index . "name"}}{{else}}-{{end}}</div>
+                        <div><span class="text-gray-500">存放位置：</span>{{if index . "location"}}{{index . "location"}}{{else}}-{{end}}</div>
+                        <div><span class="text-gray-500">品牌：</span>{{if index . "brand"}}{{index . "brand"}}{{else}}-{{end}}</div>
+                        <div><span class="text-gray-500">型号：</span>{{if index . "model"}}{{index . "model"}}{{else}}-{{end}}</div>
+                        <div class="md:col-span-2"><span class="text-gray-500">序列号 SN：</span>{{if index . "sn"}}{{index . "sn"}}{{else}}-{{end}}</div>
+                        <div><span class="text-gray-500">CPU：</span>{{if index . "cpu"}}{{index . "cpu"}}{{else}}-{{end}}</div>
+                        <div><span class="text-gray-500">内存：</span>{{if index . "memory"}}{{index . "memory"}}{{else}}-{{end}}</div>
+                        <div><span class="text-gray-500">存储：</span>{{if index . "storage"}}{{index . "storage"}}{{else}}-{{end}}</div>
+                        <div><span class="text-gray-500">显卡：</span>{{if index . "gpu"}}{{index . "gpu"}}{{else}}-{{end}}</div>
+                        <div class="md:col-span-2"><span class="text-gray-500">其他：</span>{{if index . "other"}}{{index . "other"}}{{else}}-{{end}}</div>
+                    </div>
+                    {{else}}
+                    <div class="text-sm text-gray-500">未检测到修正字段，点击“同意并完成领用”将按当前待领用信息完成。</div>
+                    {{end}}
+                </section>
+                {{end}}
+
+                <form id="assetReceiveConfirmForm" class="space-y-3" data-workflow-id="{{.workflow.ID}}" data-workflow-step="{{.workflow.CurrentStep}}">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2" for="receiveComment">备注（可选）</label>
+                        <textarea id="receiveComment" name="comment" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="补充说明"></textarea>
+                    </div>
+                    <div id="receiveError" class="hidden bg-red-50 text-red-700 text-sm px-3 py-2 rounded"></div>
+                    <div class="flex justify-end gap-2">
+                        <button id="receiveReject" type="button" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">{{if ge .workflow.CurrentStep 3}}驳回修正{{else}}拒绝{{end}}</button>
+                        <button id="receiveSubmit" type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 shadow-sm">{{if ge .workflow.CurrentStep 3}}同意并完成领用{{else}}确认领用{{end}}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script type="text/x-template" id="tpl-correction-spec-row">
+      <div class="flex items-center gap-2" data-spec-row="1">
+        <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" data-spec-input>
+        <button type="button" class="px-2 py-2 text-xs text-gray-500 hover:text-red-600" data-spec-remove="1">删</button>
+      </div>
+    </script>
+
+    <script>
+      (function(){
+        const form = document.getElementById('assetReceiveConfirmForm');
+        if(!form) return;
+        const submitBtn = document.getElementById('receiveSubmit');
+        const rejectBtn = document.getElementById('receiveReject');
+        const errorBox = document.getElementById('receiveError');
+        const commentInput = document.getElementById('receiveComment');
+        const workflowId = form.dataset.workflowId;
+        const workflowStep = Number(form.dataset.workflowStep || '0');
+
+        const correctionInputs = {
+          name: document.getElementById('correctionName'),
+          location: document.getElementById('correctionLocation'),
+          brand: document.getElementById('correctionBrand'),
+          model: document.getElementById('correctionModel'),
+          sn: document.getElementById('correctionSN'),
+          cpu: document.getElementById('correctionCPU'),
+          gpu: document.getElementById('correctionGPU'),
+          other: document.getElementById('correctionOther')
+        };
+        const specRowTemplate = document.getElementById('tpl-correction-spec-row');
+        const correctionSpecContainers = {
+          memory: document.getElementById('correctionMemoryList'),
+          storage: document.getElementById('correctionStorageList')
+        };
+
+        function normalizeValue(value){
+          return (value || '').trim();
+        }
+
+        function parseSpecValues(value){
+          if(Array.isArray(value)){
+            return value.map((item) => normalizeValue(String(item || ''))).filter(Boolean);
+          }
+          const text = normalizeValue(String(value || ''));
+          if(!text) return [];
+          if(text.includes('\n')){
+            return text.split(/\n+/).map((item) => normalizeValue(item)).filter(Boolean);
+          }
+          if(text.includes('+')){
+            return text.split('+').map((item) => normalizeValue(item)).filter(Boolean);
+          }
+          return [text];
+        }
+
+        function joinSpecValues(values){
+          if(!Array.isArray(values) || !values.length) return '';
+          return values.join('+');
+        }
+
+        function buildSpecRow(value){
+          const wrapper = document.createElement('div');
+          wrapper.innerHTML = (specRowTemplate && specRowTemplate.innerHTML) || '';
+          const row = wrapper.firstElementChild;
+          if(!row) return null;
+          const input = row.querySelector('[data-spec-input]');
+          if(input) input.value = normalizeValue(value);
+          return row;
+        }
+
+        function updateSpecRemoveState(container){
+          if(!container) return;
+          const rows = container.querySelectorAll('[data-spec-row]');
+          rows.forEach((row) => {
+            const removeBtn = row.querySelector('[data-spec-remove]');
+            if(removeBtn) removeBtn.disabled = rows.length <= 1;
+          });
+        }
+
+        function appendSpecRow(container, value){
+          if(!container) return;
+          const row = buildSpecRow(value);
+          if(!row) return;
+          container.appendChild(row);
+          updateSpecRemoveState(container);
+        }
+
+        function setSpecRows(container, values){
+          if(!container) return;
+          container.innerHTML = '';
+          const normalizedValues = Array.isArray(values) ? values.filter(Boolean) : [];
+          if(!normalizedValues.length){
+            appendSpecRow(container, '');
+            return;
+          }
+          normalizedValues.forEach((value) => appendSpecRow(container, value));
+        }
+
+        function collectSpecRows(container){
+          if(!container) return [];
+          return Array.from(container.querySelectorAll('[data-spec-input]'))
+            .map((input) => normalizeValue(input.value || ''))
+            .filter(Boolean);
+        }
+
+        function initSpecContainers(){
+          Object.keys(correctionSpecContainers).forEach((field) => {
+            const container = correctionSpecContainers[field];
+            if(!container) return;
+            let initial = parseSpecValues(container.dataset.original || '');
+            if(normalizeValue(container.dataset.current || '')){
+              initial = parseSpecValues(container.dataset.current || '');
+            }
+            setSpecRows(container, initial);
+          });
+        }
+
+        function bindSpecActions(){
+          const correctionSection = form.closest('main');
+          if(!correctionSection) return;
+          correctionSection.addEventListener('click', (event) => {
+            const addBtn = event.target.closest('[data-spec-add]');
+            if(addBtn){
+              event.preventDefault();
+              const field = addBtn.dataset.specAdd;
+              const container = correctionSpecContainers[field];
+              if(!container) return;
+              appendSpecRow(container, '');
+              return;
+            }
+
+            const removeBtn = event.target.closest('[data-spec-remove]');
+            if(removeBtn){
+              event.preventDefault();
+              const container = removeBtn.closest('[data-spec-list]');
+              if(!container) return;
+              const rows = container.querySelectorAll('[data-spec-row]');
+              if(rows.length <= 1){
+                const input = rows[0] && rows[0].querySelector('[data-spec-input]');
+                if(input) input.value = '';
+                return;
+              }
+              const row = removeBtn.closest('[data-spec-row]');
+              if(row) row.remove();
+              updateSpecRemoveState(container);
+            }
+          });
+        }
+
+        function collectCorrectionFormData(){
+          const correction = {};
+          Object.keys(correctionInputs).forEach((key) => {
+            const input = correctionInputs[key];
+            if(!input) return;
+            const value = normalizeValue(input.value || '');
+            const originalValue = normalizeValue(input.dataset.original || '');
+            if(value && value !== originalValue) correction[key] = value;
+          });
+
+          ['memory', 'storage'].forEach((field) => {
+            const container = correctionSpecContainers[field];
+            if(!container) return;
+            const values = collectSpecRows(container);
+            const originalValues = parseSpecValues(container.dataset.original || '');
+            const normalized = joinSpecValues(values);
+            const normalizedOriginal = joinSpecValues(originalValues);
+            if(normalized && normalized !== normalizedOriginal){
+              correction[field] = normalized;
+              correction[`${field}_list`] = values;
+            }
+          });
+
+          return correction;
+        }
+
+        function showError(msg){
+          if(!errorBox) return;
+          if(!msg){ errorBox.classList.add('hidden'); errorBox.textContent=''; return; }
+          errorBox.textContent = msg;
+          errorBox.classList.remove('hidden');
+        }
+
+        async function submit(action){
+          if(!workflowId) return;
+          showError('');
+          submitBtn && (submitBtn.disabled = true);
+          rejectBtn && (rejectBtn.disabled = true);
+          try{
+            const payload = { action, comment: commentInput ? commentInput.value.trim() : '' };
+            if(action === 'approve' && workflowStep >= 2){
+              payload.form_data = {
+                asset_receive_correction: collectCorrectionFormData()
+              };
+            }
+            const res = await fetch(`/api/workflow/${encodeURIComponent(workflowId)}/handle`, {
+              method:'POST',
+              credentials:'include',
+              headers:{'Content-Type':'application/json'},
+              body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(()=>({}));
+            if(!res.ok || !data || data.code !== 0){
+              throw new Error((data && data.message) || '提交失败');
+            }
+            window.location.href = '/workflow/pending';
+          }catch(err){
+            showError(err.message || '提交失败');
+          }finally{
+            submitBtn && (submitBtn.disabled = false);
+            rejectBtn && (rejectBtn.disabled = false);
+          }
+        }
+
+        form.addEventListener('submit', function(e){
+          e.preventDefault();
+          submit('approve');
+        });
+        if(rejectBtn){
+          rejectBtn.addEventListener('click', function(){
+            submit('reject');
+          });
+        }
+        initSpecContainers();
+        bindSpecActions();
+      })();
+    </script>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

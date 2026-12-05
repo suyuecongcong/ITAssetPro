@@ -1,0 +1,83 @@
+{{define "workflow_general_return.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-general-return" data-role="{{.role}}" data-roles="{{.roles_str}}">
+    {{template "_nav" .}}
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6"><a href="/workflow/pending" class="text-blue-600 hover:text-blue-800">&larr; 返回待办</a></div>
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex items-start justify-between gap-4">
+                <div class="min-w-0">
+                    <h1 class="text-xl font-bold text-gray-800 mb-1">{{.page_title}}</h1>
+                    <div class="text-sm text-gray-500">流程编号: <span class="font-medium text-gray-800">{{.workflow.ID}}</span></div>
+                    <div class="text-sm text-gray-500">当前步骤: <span class="font-medium text-gray-800">{{if .current_step_name}}{{.current_step_name}}{{else}}步骤{{.workflow.CurrentStep}}{{end}}</span></div>
+                </div>
+                <span class="px-3 py-1 text-sm rounded-full bg-amber-100 text-amber-800">退回审批</span>
+            </div>
+
+            <div class="mt-6 rounded-xl border border-gray-100 bg-gray-50 p-4 text-sm">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div><span class="text-gray-500">申请单号：</span><span class="font-medium text-gray-900">{{if .order}}{{.order.OrderNo}}{{else}}-{{end}}</span></div>
+                    <div><span class="text-gray-500">申请人：</span><span class="font-medium text-gray-900">{{if and .order .order.Applicant}}{{.order.Applicant.RealName}}{{else}}-{{end}}</span></div>
+                </div>
+            </div>
+
+            <form id="generalReturnWorkflowForm" class="mt-6" data-workflow-id="{{.workflow.ID}}">
+                <section class="rounded-xl border border-gray-100 p-4">
+                    <div class="text-sm font-semibold text-gray-800 mb-3">退回明细</div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                                <tr>
+                                    <th class="px-3 py-2 text-left">物料</th>
+                                    <th class="px-3 py-2 text-left">分类</th>
+                                    <th class="px-3 py-2 text-left">申请数量</th>
+                                    <th class="px-3 py-2 text-left">确认数量</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 bg-white">
+                                {{if .order}}
+                                    {{range .order.Items}}
+                                    <tr data-general-item-row data-item-id="{{.ItemID}}" data-max-qty="{{.Quantity}}">
+                                        <td class="px-3 py-2">
+                                            <div class="font-medium text-gray-900">{{if .Item}}{{.Item.Name}}{{else}}-{{end}}</div>
+                                            <div class="text-xs text-gray-400">{{if .Item}}{{.Item.Brand}} {{.Item.Model}}{{end}}</div>
+                                        </td>
+                                        <td class="px-3 py-2">{{if .Item}}{{.Item.Category}}{{else}}-{{end}}</td>
+                                        <td class="px-3 py-2">{{.Quantity}}</td>
+                                        <td class="px-3 py-2">
+                                            <input type="number" min="0" class="w-24 px-2 py-1 border border-gray-200 rounded" data-approved-qty value="{{.ApprovedQuantity}}" />
+                                        </td>
+                                    </tr>
+                                    {{end}}
+                                {{else}}
+                                    <tr><td colspan="4" class="px-3 py-4 text-center text-gray-400">未找到退回明细</td></tr>
+                                {{end}}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <div class="mt-4">
+                    <label class="form-label">审批备注</label>
+                    <textarea id="generalReturnComment" rows="2" class="form-textarea" placeholder="可填写审批说明"></textarea>
+                </div>
+
+                <div id="generalReturnError" class="hidden alert alert-error mt-4"></div>
+                <div class="mt-6 flex justify-end gap-4">
+                    <button id="generalReturnReject" type="button" class="btn btn-secondary">拒绝</button>
+                    <button id="generalReturnApprove" type="submit" class="btn btn-primary">确认通过</button>
+                </div>
+            </form>
+        </div>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

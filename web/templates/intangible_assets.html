@@ -1,0 +1,343 @@
+{{define "intangible_assets.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css?v=20260715-asset-lifecycle-r3">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="intangible-assets" data-role="{{.role}}" data-roles="{{.roles_csv}}" data-user-id="{{.user.ID}}">
+    {{template "_nav" .}}
+    <main id="intangibleAssetsPage" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
+            <div class="flex flex-wrap items-center gap-3">
+                <h1 class="text-2xl font-bold text-gray-800">{{.page_title}}</h1>
+                <div class="inline-flex items-center rounded-lg bg-gray-100 p-1 text-sm">
+                    <a href="/assets" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-700">IT设备</a>
+                    <a href="/general-assets" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-700">通用资产</a>
+                    <a href="/admin-assets" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-700">行政资产</a>
+                    <a href="/intangible-assets" class="px-3 py-1 rounded-md bg-white text-gray-900 shadow-sm">无形资产</a>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button id="btnCreateIntangibleAsset" class="group relative overflow-hidden bg-gradient-to-r from-indigo-500 to-indigo-600 text-white rounded-lg hover:from-indigo-600 hover:to-indigo-700 transition-all duration-200 shadow-sm hover:shadow-md transform hover:-translate-y-0.5 px-4 py-2 text-sm sm:text-base">
+                    <div class="relative z-10 flex items-center gap-2">
+                        <svg class="w-4 h-4 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        <span>新增无形资产</span>
+                    </div>
+                    <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+                </button>
+            </div>
+        </div>
+
+        <div id="expiringSoonBanner" class="hidden bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-xl shadow-sm p-4 mb-6">
+            <div class="flex items-start gap-3">
+                <svg class="w-6 h-6 text-amber-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"></path>
+                </svg>
+                <div class="flex-1">
+                    <h3 class="text-sm font-semibold text-amber-800">即将到期提醒</h3>
+                    <p id="expiringSoonText" class="text-sm text-amber-700 mt-1">有 <span id="expiringSoonCount" class="font-bold">0</span> 项无形资产将在 90 天内到期，请及时处理。</p>
+                    <div id="expiringSoonList" class="mt-2 space-y-1"></div>
+                </div>
+                <button id="expiringBannerClose" class="text-amber-400 hover:text-amber-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm p-4 mb-6">
+            <div class="flex flex-col lg:flex-row gap-4 items-center">
+                <input id="filterKeyword" type="text" placeholder="搜索名称/编号/授权密钥" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 w-full lg:w-96">
+                <select id="filterCategory" class="px-4 py-2 border border-gray-300 rounded-lg w-full lg:w-auto">
+                    <option value="">全部类别</option>
+                    <option value="software_license">软件授权</option>
+                    <option value="patent">专利</option>
+                    <option value="trademark">商标</option>
+                    <option value="domain">域名</option>
+                    <option value="copyright">版权</option>
+                    <option value="account">账号资产</option>
+                    <option value="membership">会员资产</option>
+                </select>
+                <select id="filterStatus" class="px-4 py-2 border border-gray-300 rounded-lg w-full lg:w-auto">
+                    <option value="">全部状态</option>
+                    <option value="idle">闲置</option>
+                    <option value="in_use">在用</option>
+                    <option value="expired">已过期</option>
+                    <option value="disposed">已注销</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm">
+            <div class="table-responsive">
+                <table class="divide-y divide-gray-200 text-sm whitespace-nowrap min-w-full" style="min-width: 1200px;">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">资产编号</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">名称</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">类别</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">版本</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">授权密钥</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">注册号/专利号</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">到期日期</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">状态</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">授权数</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">授权去向</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="intangibleAssetTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                </table>
+            </div>
+            <div class="px-3 py-2 border-t border-gray-200 flex flex-wrap gap-4 justify-between items-center text-sm text-gray-600">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span>共 <span id="totalRecords">0</span> 条记录</span>
+                    <span>共 <span id="totalPages">1</span> 页</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="prevPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">上一页</button>
+                    <span>第 <span id="currentPage">1</span> / <span id="totalPagesDisplay">1</span> 页</span>
+                    <button id="nextPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">下一页</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span>跳至</span>
+                    <input id="gotoPageInput" type="number" min="1" class="w-20 px-2 py-1 border border-gray-300 rounded" placeholder="页码">
+                    <button id="gotoPageBtn" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50">跳转</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <template id="intangibleAssetRowTemplate">
+        <tr class="hover:bg-gray-50" data-asset-id="" data-asset-label="">
+            <td class="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900" data-field="asset_no"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-900" data-field="name"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="category"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="version"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="license_key"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="registration_no"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="expiry_date"></td>
+            <td class="px-3 py-2 whitespace-nowrap" data-field="status"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="quantity"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="responsible"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm">
+                <div class="flex gap-2">
+                    <button data-action="edit" class="text-blue-600 hover:text-blue-800">编辑</button>
+                    <button data-action="assign" class="text-emerald-600 hover:text-emerald-800">授权</button>
+                    <button data-action="return" class="text-amber-600 hover:text-amber-800">回收</button>
+                    <button data-action="scrap" class="text-purple-600 hover:text-purple-800">注销</button>
+                </div>
+            </td>
+        </tr>
+    </template>
+
+    <div id="intangibleAssetModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg max-h-[85vh]">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="modalTitle" class="modal-title">新增无形资产</h3>
+                    <p class="modal-subtitle">填写无形资产信息（空字段可后续补全）。</p>
+                </div>
+                <button id="modalClose" class="modal-close" aria-label="close">&times;</button>
+            </div>
+            <div class="modal-body overflow-y-auto" style="max-height: calc(85vh - 140px);">
+                <div class="space-y-4">
+                    <input type="hidden" id="editAssetId">
+
+                    <div id="intangibleFormFields" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Always visible -->
+                        <div>
+                            <label class="form-label">资产编号</label>
+                            <input id="formAssetNo" type="text" class="form-input" placeholder="例如：IA-SL-001">
+                        </div>
+                        <div>
+                            <label class="form-label">类别 <span class="text-red-500">*</span></label>
+                            <select id="formCategory" class="form-select">
+                                <option value="">请选择</option>
+                                <option value="software_license">软件授权</option>
+                                <option value="patent">专利</option>
+                                <option value="trademark">商标</option>
+                                <option value="domain">域名</option>
+                                <option value="copyright">版权</option>
+                                <option value="account">账号资产</option>
+                                <option value="membership">会员资产</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">名称 <span class="text-red-500">*</span></label>
+                            <input id="formName" type="text" class="form-input" placeholder="例如：Microsoft Office 365">
+                        </div>
+                        <!-- software_license only -->
+                        <div data-show-for="software_license">
+                            <label class="form-label">版本</label>
+                            <input id="formVersion" type="text" class="form-input" placeholder="例如：2024 专业版">
+                        </div>
+                        <!-- software_license only -->
+                        <div data-show-for="software_license">
+                            <label class="form-label">授权密钥</label>
+                            <input id="formLicenseKey" type="text" class="form-input" placeholder="序列号/授权码">
+                        </div>
+                        <!-- software_license only -->
+                        <div data-show-for="software_license">
+                            <label class="form-label">授权数量</label>
+                            <input id="formLicensedQuantity" type="number" min="0" class="form-input" placeholder="例如：100">
+                        </div>
+                        <!-- IP group: patent, trademark, domain, copyright -->
+                        <div data-show-for="patent,trademark,domain,copyright">
+                            <label class="form-label">注册号/专利号</label>
+                            <input id="formRegistrationNo" type="text" class="form-input" placeholder="注册号或专利号">
+                        </div>
+                        <div data-show-for="patent,trademark,domain,copyright">
+                            <label class="form-label">登记人</label>
+                            <input id="formRegistrar" type="text" class="form-input" placeholder="登记人/注册人">
+                        </div>
+                        <div data-show-for="patent,trademark,domain,copyright">
+                            <label class="form-label">注册日期</label>
+                            <input id="formRegisteredDate" type="date" class="form-input">
+                        </div>
+                        <!-- Shared: software_license + IP -->
+                        <div data-show-for="software_license,patent,trademark,domain,copyright">
+                            <label class="form-label">使用范围</label>
+                            <input id="formScope" type="text" class="form-input" placeholder="例如：全公司/研发部">
+                        </div>
+                        <!-- account fields -->
+                        <div data-show-for="account">
+                            <label class="form-label">账号/用户名</label>
+                            <input type="text" id="formAccountUsername" class="form-input" placeholder="登录账号">
+                        </div>
+                        <div data-show-for="account">
+                            <label class="form-label">密码</label>
+                            <input type="password" id="formAccountPassword" class="form-input" placeholder="输入密码（编辑时留空不修改）">
+                        </div>
+                        <div data-show-for="account">
+                            <label class="form-label">余额</label>
+                            <input type="number" step="0.01" id="formAccountBalance" class="form-input" placeholder="0.00">
+                        </div>
+                        <div data-show-for="account">
+                            <label class="form-label">绑定手机号</label>
+                            <input type="text" id="formBoundPhone" class="form-input" placeholder="手机号">
+                        </div>
+                        <div data-show-for="account">
+                            <label class="form-label">绑定邮箱</label>
+                            <input type="email" id="formBoundEmail" class="form-input" placeholder="邮箱地址">
+                        </div>
+                        <!-- membership fields -->
+                        <div data-show-for="membership">
+                            <label class="form-label">账号/用户名</label>
+                            <input type="text" id="formMembershipUsername" class="form-input" placeholder="登录账号">
+                        </div>
+                        <div data-show-for="membership">
+                            <label class="form-label">密码</label>
+                            <input type="password" id="formMembershipPassword" class="form-input" placeholder="输入密码（编辑时留空不修改）">
+                        </div>
+                        <div data-show-for="membership">
+                            <label class="form-label">会员等级</label>
+                            <input type="text" id="formMembershipLevel" class="form-input" placeholder="如：VIP、黄金、钻石">
+                        </div>
+                        <div data-show-for="membership">
+                            <label class="form-label">会员开始日期</label>
+                            <input type="date" id="formMembershipStartDate" class="form-input">
+                        </div>
+                        <div data-show-for="membership">
+                            <label class="form-label">剩余次数/点数</label>
+                            <input type="number" id="formRemainingCredits" class="form-input" placeholder="0">
+                        </div>
+                        <!-- Shared: expiry_date for most categories -->
+                        <div data-show-for="software_license,patent,trademark,domain,copyright,account,membership">
+                            <label class="form-label">到期日期</label>
+                            <input id="formExpiryDate" type="date" class="form-input">
+                        </div>
+                        <!-- Always visible -->
+                        <div>
+                            <label class="form-label">采购日期</label>
+                            <input id="formPurchaseDate" type="date" class="form-input">
+                        </div>
+                        <div>
+                            <label class="form-label">采购价格</label>
+                            <input id="formPurchasePrice" type="number" step="0.01" min="0" class="form-input" placeholder="例如：50000">
+                        </div>
+                        <div data-show-for="software_license,patent,trademark,domain,copyright">
+                            <label class="form-label">供应商ID</label>
+                            <input id="formSupplierId" type="text" class="form-input" placeholder="供应商编号">
+                        </div>
+                        <div><p class="text-xs text-gray-500 mt-7">状态和授权数量由入库、授权、回收、到期及注销流程维护</p></div>
+                    </div>
+
+                    <!-- Always visible: description and remark (full width, outside grid) -->
+                    <div>
+                        <label class="form-label">描述</label>
+                        <textarea id="formDescription" rows="2" class="form-textarea" placeholder="资产描述"></textarea>
+                    </div>
+                    <div>
+                        <label class="form-label">备注</label>
+                        <textarea id="formRemark" rows="2" class="form-textarea" placeholder="备注信息"></textarea>
+                    </div>
+
+                    <div id="modalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="modalCancel" class="btn btn-secondary">取消</button>
+                <button id="modalSubmit" class="btn btn-primary disabled:opacity-50">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="intangibleLifecycleModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div>
+                    <h3 id="intangibleLifecycleTitle" class="modal-title">无形资产流程</h3>
+                    <p id="intangibleLifecycleSubtitle" class="modal-subtitle"></p>
+                </div>
+                <button id="intangibleLifecycleClose" class="modal-close" aria-label="关闭">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-4">
+                    <div id="intangibleTargetTypeWrap" class="hidden">
+                        <label class="form-label">授权去向 *</label>
+                        <select id="intangibleTargetType" class="form-select">
+                            <option value="user">人员</option>
+                            <option value="department">部门</option>
+                            <option value="storage_location">存放位置</option>
+                        </select>
+                    </div>
+                    <div id="intangibleTargetUserWrap" class="hidden">
+                        <input id="intangibleTargetUserSearch" class="form-input" placeholder="搜索姓名/账号" />
+                        <select id="intangibleTargetUser" class="form-select mt-2"></select>
+                    </div>
+                    <div id="intangibleTargetDepartmentWrap" class="hidden"><select id="intangibleTargetDepartment" class="form-select"></select></div>
+                    <div id="intangibleTargetLocationWrap" class="hidden"><select id="intangibleTargetLocation" class="form-select"></select></div>
+                    <div id="intangibleAllocationWrap" class="hidden">
+                        <label class="form-label">具体授权去向 *</label>
+                        <select id="intangibleAllocation" class="form-select"></select>
+                    </div>
+                    <div>
+                        <label id="intangibleLifecycleQuantityLabel" class="form-label">数量 *</label>
+                        <input id="intangibleLifecycleQuantity" type="number" min="1" class="form-input" value="1" />
+                        <p id="intangibleLifecycleQuantityHint" class="mt-1 text-xs text-gray-500"></p>
+                    </div>
+                    <div>
+                        <label id="intangibleLifecycleRemarkLabel" class="form-label">备注</label>
+                        <textarea id="intangibleLifecycleRemark" class="form-textarea" rows="3"></textarea>
+                    </div>
+                    <div id="intangibleLifecycleError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="intangibleLifecycleCancel" class="btn btn-secondary">取消</button>
+                <button id="intangibleLifecycleSubmit" class="btn btn-primary">提交流程</button>
+            </div>
+        </div>
+    </div>
+
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

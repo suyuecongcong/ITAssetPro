@@ -1,0 +1,43 @@
+{{define "error.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{if .title}}{{.title}}{{else}}链接无效{{end}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 flex items-center justify-center px-4" data-page="error">
+    <div class="bg-white shadow-xl rounded-2xl p-8 w-full max-w-lg text-center border border-gray-100">
+        <div class="w-14 h-14 mx-auto mb-4 rounded-full bg-amber-50 flex items-center justify-center ring-1 ring-amber-100">
+            <svg class="w-8 h-8 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a1 1 0 00.86 1.5h18.64a1 1 0 00.86-1.5L13.71 3.86a1 1 0 00-1.72 0z" />
+            </svg>
+        </div>
+        <h1 class="text-xl font-semibold text-gray-800 mb-2">{{if .title}}{{.title}}{{else}}链接无效或已过期{{end}}</h1>
+        <p class="text-sm text-gray-600 mb-6 leading-relaxed">{{if .message}}{{.message}}{{else}}请确认链接是否正确或重新从企业微信卡片打开。如已处理完毕，可关闭此页面。{{end}}</p>
+
+        <div class="grid gap-3 text-left text-sm bg-gray-50 rounded-xl p-4 border border-gray-100 mb-6">
+            <div class="flex items-start gap-3">
+                <span class="mt-0.5 text-gray-400">•</span>
+                <span class="text-gray-700">链接可能已被使用或超过有效期。</span>
+            </div>
+            <div class="flex items-start gap-3">
+                <span class="mt-0.5 text-gray-400">•</span>
+                <span class="text-gray-700">如需再次确认，请让管理员重新发送卡片。</span>
+            </div>
+            <div class="flex items-start gap-3">
+                <span class="mt-0.5 text-gray-400">•</span>
+                <span class="text-gray-700">若仍有问题，请联系 IT 支持并提供事件编号。</span>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+            <a href="/" class="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">返回首页</a>
+            <button onclick="window.history.back()" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">返回上一页</button>
+        </div>
+    </div>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

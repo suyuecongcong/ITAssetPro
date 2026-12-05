@@ -1,0 +1,193 @@
+{{define "admin_print_settings.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+    <link rel="stylesheet" href="/static/css/print-template.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="admin-print-settings" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <section class="print-template-container p-6">
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <p class="text-xs uppercase text-amber-500 font-semibold tracking-wide">配置中心</p>
+                    <h1 class="text-3xl font-bold text-gray-900 mt-2 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">打印设置</h1>
+                    <p class="text-sm text-gray-600 mt-3">表格编辑：可增删行列、合并单元格，支持文本/字段/二维码；无标题/副标题。</p>
+                </div>
+                <a href="/admin" class="action-button secondary">
+                    <span class="text-lg">←</span> 返回
+                </a>
+            </div>
+        </section>
+
+        <section class="print-template-container p-6 space-y-6">
+            <div class="space-y-4">
+                <div class="flex flex-wrap items-center gap-3">
+                    <h2 class="text-xl font-bold text-gray-900">模板预览与配置</h2>
+                    <div class="template-tabs">
+                        <button type="button" id="printTplTabLabel" class="template-tab active" data-template="label">资产标签</button>
+                        <button type="button" id="printTplTabAcceptanceCapitalization" class="template-tab" data-template="acceptance-capitalization">验收转固单</button>
+                        <button type="button" id="printTplTabOutbound" class="template-tab" data-template="outbound">固定资产出库</button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="control-panel flex-1">
+                        <div class="control-group">
+                            <span class="control-label">页面尺寸(mm)</span>
+                            <label class="flex items-center gap-2">
+                                <span class="text-xs text-gray-600">宽</span>
+                                <input id="printTplPageWidth" type="number" min="10" step="0.1" class="control-input" placeholder="mm">
+                            </label>
+                            <label class="flex items-center gap-2">
+                                <span class="text-xs text-gray-600">高</span>
+                                <input id="printTplPageHeight" type="number" min="10" step="0.1" class="control-input" placeholder="mm">
+                            </label>
+                        </div>
+                        <div class="control-group">
+                            <span class="control-label">表格框线</span>
+                            <select id="printTplBorder" class="control-select">
+                                <option value="all">所有框线</option>
+                                <option value="outer">仅外框</option>
+                                <option value="none">无框线</option>
+                            </select>
+                        </div>
+                        <div class="zoom-control">
+                            <span class="control-label">预览缩放</span>
+                            <input id="printTplZoom" type="range" min="60" max="160" step="5" value="100" class="zoom-slider">
+                            <span id="printTplZoomLabel" class="zoom-label">100%</span>
+                        </div>
+                    </div>
+                    <div class="flex gap-3 flex-shrink-0">
+                        <button id="printTplReload" class="action-button secondary" type="button">
+                            <span>↻</span> 刷新
+                        </button>
+                        <button id="printTplRestore" class="action-button secondary" type="button">
+                            <span>↺</span> 还原默认模板
+                        </button>
+                        <button id="printTplSave" class="action-button primary" type="button">
+                            <span>✓</span> 保存
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="printTplStatus" class="status-message info hidden"></div>
+
+            <div id="printTplGridPanel" class="grid gap-6 lg:grid-cols-3">
+                <!-- 左侧字段库 -->
+                <div class="space-y-4">
+                    <div class="field-library">
+                        <div class="field-library-header">
+                            <div>
+                                <h3 class="field-library-title">字段库</h3>
+                                <p class="field-library-subtitle">点击应用到选中单元格，包含资产字段和二维码模块</p>
+                            </div>
+                        </div>
+                        <template id="tplPrintFieldEmpty">
+                            <div class="text-gray-400 text-sm">暂无字段</div>
+                        </template>
+                        <template id="tplPrintFieldItem">
+                            <div class="px-3 py-2 bg-white rounded-lg border border-gray-200 shadow-sm text-sm text-gray-800 cursor-pointer hover:border-blue-300 hover:bg-blue-50"></div>
+                        </template>
+                        <template id="tplPrintFieldOption">
+                            <option></option>
+                        </template>
+                        <div id="printTplFieldList" class="flex flex-col gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- 右侧预览 -->
+                <div class="lg:col-span-2 space-y-4">
+                    <div class="control-panel">
+                        <button type="button" class="action-button light" data-add-row="text">设为文本</button>
+                        <div class="flex gap-2">
+                            <button type="button" class="action-button light" data-grid-action="add-row">+ 行</button>
+                            <button type="button" class="action-button light" data-grid-action="add-col">+ 列</button>
+                            <button type="button" class="action-button light" data-grid-action="del-row">- 行</button>
+                            <button type="button" class="action-button light" data-grid-action="del-col">- 列</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" class="action-button secondary" data-merge-action="row+">行合并+1</button>
+                            <button type="button" class="action-button secondary" data-merge-action="col+">列合并+1</button>
+                            <button type="button" class="action-button light" data-merge-action="reset">拆分</button>
+                        </div>
+                    </div>
+                    <div class="template-canvas-wrapper">
+                        <div id="printTplPageLabel" class="page-size-indicator">60×40mm</div>
+                        <div class="flex gap-3 items-start">
+                            <div id="printTplRowLabels" class="flex flex-col text-[10px] text-gray-500 flex-shrink-0"></div>
+                            <div class="flex flex-col flex-1">
+                                <div id="printTplColLabels" class="grid text-[10px] text-gray-500 mb-1"></div>
+                                <div class="relative">
+                                    <div id="printTplCanvas" class="template-canvas grid-all relative">
+                                    </div>
+                                    <div id="printTplSelectionMask" class="absolute pointer-events-none border-2 border-blue-400/70 bg-blue-100/20 rounded-sm hidden"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="inspector-panel">
+                        <div class="inspector-header">
+                            <h4 class="inspector-title">属性面板</h4>
+                            <button id="printTplDeleteSelected" class="action-button secondary" type="button">清空单元格</button>
+                        </div>
+                        <div id="printTplInspectorEmpty" class="text-sm text-gray-500 text-center py-8">点击单元格以编辑属性</div>
+                        <div id="printTplInspector" class="inspector-form hidden">
+                            <div class="inspector-field full-width">
+                                <label class="inspector-label">类型</label>
+                                <select id="printTplInpType" class="inspector-select">
+                                    <option value="text">文本</option>
+                                    <option value="field">资产字段</option>
+                                    <option value="qr">二维码</option>
+                                    <option value="empty">留白</option>
+                                </select>
+                            </div>
+                            <div class="inspector-field">
+                                <label class="inspector-label">对齐</label>
+                                <select id="printTplInpAlign" class="inspector-select">
+                                    <option value="left">左对齐</option>
+                                    <option value="center">居中</option>
+                                    <option value="right">右对齐</option>
+                                </select>
+                            </div>
+                            <div class="inspector-field">
+                                <label class="inspector-label">字体大小</label>
+                                <input id="printTplInpFontSize" type="number" min="5" max="24" step="0.5" class="inspector-input" placeholder="默认">
+                            </div>
+                            <div class="inspector-field">
+                                <label class="inspector-label">字重</label>
+                                <label class="flex items-center gap-2 text-sm text-gray-700 mt-2">
+                                    <input id="printTplInpBold" type="checkbox">
+                                    <span>加粗</span>
+                                </label>
+                            </div>
+                            <div class="inspector-field full-width">
+                                <label class="inspector-label">显示名称/文本</label>
+                                <input id="printTplInpLabel" class="inspector-input">
+                            </div>
+                            <div class="inspector-field full-width">
+                                <label class="inspector-label">资产字段</label>
+                                <select id="printTplInpField" class="inspector-select"></select>
+                            </div>
+                            <div class="inspector-field">
+                                <label class="inspector-label">行跨度</label>
+                                <input id="printTplInpRowSpan" type="number" min="1" class="inspector-input" value="1">
+                            </div>
+                            <div class="inspector-field">
+                                <label class="inspector-label">列跨度</label>
+                                <input id="printTplInpColSpan" type="number" min="1" class="inspector-input" value="1">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

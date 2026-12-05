@@ -1,0 +1,238 @@
+{{define "admin_wecom_sync.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="admin-wecom-sync" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main id="adminDashboard" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <section class="space-y-4" id="wecomSyncPanel">
+            <div class="bg-white rounded-2xl shadow-sm p-6">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-bold text-gray-900">企业微信成员同步</h1>
+                        <p class="text-sm text-gray-500 mt-2">直接读取企业微信通讯录部门和成员，便于快速导入或比对系统账号。</p>
+                    </div>
+                    <div class="text-xs text-gray-400">
+                        <p>需要在 config.yaml 中正确配置 wechat.corp_id / secret。</p>
+                        <p>选择企业根部门并包含子部门，完整同步后自动识别新增、离职和部门变更。</p>
+                    </div>
+                </div>
+                <div id="wecomSyncStatus" class="hidden mb-4 px-4 py-3 rounded-xl text-sm"></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                    <div class="text-xs text-gray-500">部门数量</div>
+                    <div class="mt-2 text-2xl font-bold text-gray-900"><span id="wecomDeptCount">0</span></div>
+                    <div class="mt-1 text-xs text-gray-400">已加载到系统</div>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                    <div class="text-xs text-gray-500">成员数量</div>
+                    <div class="mt-2 text-2xl font-bold text-gray-900"><span id="wecomMemberCount">0</span></div>
+                    <div class="mt-1 text-xs text-gray-400">当前表格展示</div>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                    <div class="text-xs text-gray-500">上次同步</div>
+                    <div class="mt-2 text-sm text-gray-800" id="wecomLastSyncAt">-</div>
+                    <div class="mt-1 text-xs text-gray-400">成功同步后更新</div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm p-6 space-y-4">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div>
+                        <label class="form-label">选择部门</label>
+                        <select id="wecomDepartmentSelect" class="form-select form-select-sm">
+                            <option value="">加载中...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">选项</label>
+                        <label class="flex items-center gap-2 text-sm text-gray-600">
+                            <input type="checkbox" id="wecomIncludeChildren" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" checked>
+                            包含子部门
+                        </label>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="wecomFetchMembers" class="btn btn-primary btn-sm">获取成员并同步</button>
+                        <button id="wecomReloadDepartments" class="btn btn-secondary btn-sm">刷新部门列表</button>
+                    </div>
+                </div>
+                <p class="text-xs text-gray-400">同步将同时同步企业微信部门和成员信息，为新成员创建本地账号（默认密码 Init123!），已有账号仅更新姓名、邮箱、手机号。</p>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase">
+                            <tr>
+                                <th class=”px-4 py-3”>企业微信账号</th>
+                                <th class=”px-4 py-3”>姓名</th>
+                                <th class=”px-4 py-3”>所属部门</th>
+                                <th class=”px-4 py-3 text-right”>部门数量</th>
+                            </tr>
+                        </thead>
+                        <tbody id=”wecomMemberTableBody” class=”divide-y divide-gray-200”>
+                            <tr>
+                                <td colspan=”4” class=”px-4 py-6 text-center text-gray-400 text-sm”>请先选择部门并点击”获取成员”</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <template id="wecomMemberRowTemplate">
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3 font-medium text-gray-900" data-field="userid"></td>
+                    <td class="px-4 py-3 text-gray-600" data-field="name"></td>
+                    <td class="px-4 py-3 text-gray-500" data-field="departments"></td>
+                    <td class="px-4 py-3 text-right text-gray-500" data-field="deptCount"></td>
+                </tr>
+            </template>
+
+            <!-- 兼容性回退模板，供 JS 查找使用 -->
+            <template id="wecomMemberRowFallbackTemplate">
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3 font-medium text-gray-900" data-field="userid"></td>
+                    <td class="px-4 py-3 text-gray-600" data-field="name"></td>
+                    <td class="px-4 py-3 text-gray-500" data-field="departments"></td>
+                    <td class="px-4 py-3 text-right text-gray-500" data-field="deptCount"></td>
+                </tr>
+            </template>
+
+            <template id="wecomMemberEmptyTemplate">
+                <tr>
+                    <td colspan="4" class="px-4 py-6 text-center text-gray-400 text-sm">未查询到企业微信成员</td>
+                </tr>
+            </template>
+
+            <div class="bg-white rounded-2xl shadow-sm p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-semibold text-gray-900">自动同步设置</h2>
+                        <p class="text-xs text-gray-500 mt-1">可配置按间隔或每日固定时间自动获取成员并同步。</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <label class="flex items-center gap-2 text-sm text-gray-700">
+                            <input type="checkbox" id="wecomAutoEnabled" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                            启用自动同步
+                        </label>
+                        <button id="wecomAutoSave" class="btn btn-primary btn-sm">保存设置</button>
+                        <button id="wecomAutoTrigger" class="btn btn-secondary btn-sm">立即执行</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div>
+                        <label class="form-label">同步模式</label>
+                        <select id="wecomAutoMode" class="form-select form-select-sm">
+                            <option value="interval">按间隔</option>
+                            <option value="daily">每日固定时间</option>
+                        </select>
+                    </div>
+                    <div id="wecomAutoIntervalWrap">
+                        <label class="form-label">间隔（分钟）</label>
+                        <input type="number" min="5" step="5" id="wecomAutoInterval" class="form-input form-input-sm" placeholder="60">
+                    </div>
+                    <div id="wecomAutoDailyWrap" class="hidden">
+                        <label class="form-label">每日时间（HH:MM）</label>
+                        <input type="time" id="wecomAutoDailyTime" class="form-input form-input-sm" value="02:00">
+                    </div>
+                    <div>
+                        <label class="form-label">同步部门</label>
+                        <select id="wecomAutoDepartmentSelect" class="form-select form-select-sm">
+                            <option value="">请选择部门</option>
+                        </select>
+                        <label class="flex items-center gap-2 text-xs text-gray-600 mt-2">
+                            <input type="checkbox" id="wecomAutoIncludeChildren" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                            包含子部门
+                        </label>
+                    </div>
+                    <div>
+                        <label class="form-label">默认角色</label>
+                        <input type="text" id="wecomAutoDefaultRole" class="form-input form-input-sm" placeholder="employee">
+                        <p class="text-xs text-gray-400 mt-1">为空则默认 employee</p>
+                    </div>
+                    <div>
+                        <label class="form-label">默认状态</label>
+                        <input type="text" id="wecomAutoDefaultStatus" class="form-input form-input-sm" placeholder="active">
+                        <p class="text-xs text-gray-400 mt-1">为空则默认 active</p>
+                    </div>
+                </div>
+                <div class="bg-gray-50 rounded-xl p-4 text-sm text-gray-700 space-y-1">
+                    <div>上次运行：<span id="wecomAutoLastRun">-</span></div>
+                    <div>下次计划：<span id="wecomAutoNextRun">-</span></div>
+                    <div>最近结果：<span id="wecomAutoLastResult">-</span></div>
+                    <div id="wecomAutoStatus" class="text-xs text-gray-500"></div>
+                </div>
+
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-800 mb-2">同步日志</h3>
+                    <div class="bg-white rounded-xl border border-gray-100 overflow-auto">
+                        <table class="min-w-full divide-y divide-gray-200 text-xs">
+                            <thead class="bg-gray-50 text-gray-500 uppercase">
+                                <tr>
+                                    <th class="px-3 py-2">时间</th>
+                                    <th class="px-3 py-2">模式</th>
+                                    <th class="px-3 py-2">部门</th>
+                                    <th class="px-3 py-2">状态</th>
+                                    <th class="px-3 py-2">摘要</th>
+                                    <th class="px-3 py-2 text-right">新增/更新/恢复/跳过</th>
+                                </tr>
+                            </thead>
+                            <tbody id="wecomAutoLogBody" class="divide-y divide-gray-200">
+                                <tr>
+                                    <td colspan="6" class="px-3 py-4 text-center text-gray-400">暂无日志</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <template id="wecomAutoLogRowTemplate">
+                        <tr>
+                            <td class="px-3 py-2 whitespace-nowrap" data-field="started"></td>
+                            <td class="px-3 py-2" data-field="mode"></td>
+                            <td class="px-3 py-2" data-field="department"></td>
+                            <td class="px-3 py-2" data-field="status"></td>
+                            <td class="px-3 py-2" data-field="summary"></td>
+                            <td class="px-3 py-2 text-right" data-field="counts"></td>
+                        </tr>
+                    </template>
+                    <template id="wecomAutoLogEmptyTemplate">
+                        <tr>
+                            <td colspan="6" class="px-3 py-4 text-center text-gray-400">暂无日志</td>
+                        </tr>
+                    </template>
+                    <div class="flex flex-wrap items-center gap-3 justify-between mt-3 text-xs text-gray-600" id="wecomAutoLogPagination" style="display: none;">
+                        <div class="flex items-center gap-3">
+                            <span>共 <span id="wecomAutoLogTotal">0</span> 条</span>
+                            <label class="flex items-center gap-2">每页
+                                <select id="wecomAutoLogPageSize" class="border border-gray-300 rounded px-2 py-1 text-xs">
+                                    <option value="10">10</option>
+                                    <option value="20">20</option>
+                                    <option value="50">50</option>
+                                </select>
+                            </label>
+                            <span>共 <span id="wecomAutoLogTotalPages">1</span> 页</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button class="btn btn-secondary btn-xs" id="wecomAutoLogPrev">上一页</button>
+                            <span>第 <span id="wecomAutoLogPage">1</span> / <span id="wecomAutoLogTotalPages">1</span> 页</span>
+                            <button class="btn btn-secondary btn-xs" id="wecomAutoLogNext">下一页</button>
+                            <span class="flex items-center gap-1">跳至
+                                <input id="wecomAutoLogGoto" type="number" min="1" class="w-16 px-2 py-1 border border-gray-300 rounded" placeholder="页码">
+                                <button class="btn btn-secondary btn-xs" id="wecomAutoLogGotoBtn">跳转</button>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

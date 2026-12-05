@@ -1,0 +1,426 @@
+{{define "print_index.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen text-gray-900" data-page="print" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+        <header class="overflow-hidden rounded-3xl border border-gray-200 bg-white/80 p-6 shadow-lg shadow-blue-100/50">
+            <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div>
+                    <p class="text-xs uppercase tracking-[0.2em] text-blue-500/90">Print Control Center</p>
+                    <h1 class="mt-2 text-3xl font-bold text-gray-900">打印管理</h1>
+                    <p class="mt-2 text-sm text-gray-500">统一入口：资产标签与验收转固单批量打印，支持批量导出。</p>
+                </div>
+                <div class="flex items-center gap-3"></div>
+            </div>
+            <div class="mt-6 flex items-center justify-between gap-3">
+                <div class="inline-flex rounded-full bg-gray-100 p-1 text-sm" role="tablist">
+                    <button id="tabLabel" data-print-tab="label" class="tab-active rounded-full px-4 py-2 font-semibold text-blue-600 bg-white border border-blue-200 shadow-sm" role="tab">资产标签</button>
+                    <button id="tabAcceptance" data-print-tab="acceptance" class="rounded-full px-4 py-2 text-gray-700 border border-transparent" role="tab">验收转固单</button>
+                    <button id="tabOutbound" data-print-tab="outbound" class="rounded-full px-4 py-2 text-gray-700 border border-transparent" role="tab">固定资产出库</button>
+                    <button id="tabChange" data-print-tab="change" class="rounded-full px-4 py-2 text-gray-700 border border-transparent" role="tab">资产变更表</button>
+                </div>
+                <button id="acceptPrintRefresh" class="rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:border-blue-200 hover:text-blue-600">刷新列表</button>
+            </div>
+        </header>
+
+        <section id="panelLabel" class="space-y-4">
+            <div class="bg-white rounded-lg border border-gray-200 shadow-sm">
+                <div class="p-4 border-b border-gray-200">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">资产标签</span>
+                                标签打印
+                            </h2>
+                            <p class="text-sm text-gray-600 mt-1">批量打印资产标签，支持筛选和状态管理</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="inline-flex rounded-lg border border-gray-200 bg-white p-1 text-xs" role="group">
+                                <button type="button" data-label-status="pending" class="px-3 py-1.5 rounded-md bg-blue-600 text-white font-medium">待打印</button>
+                                <button type="button" data-label-status="printed" class="px-3 py-1.5 rounded-md text-gray-600 hover:bg-gray-100">已打印</button>
+                                <button type="button" data-label-status="" class="px-3 py-1.5 rounded-md text-gray-600 hover:bg-gray-100">全部</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 mt-4">
+                        <input id="labelKeyword" type="text" placeholder="搜索资产编号/名称" class="flex-1 min-w-[200px] px-3 py-2 border border-gray-300 rounded-lg text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                        <button id="labelSearch" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200">筛选</button>
+                        <button id="labelPrint" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">批量打印</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 w-12">
+                                    <input id="labelCheckAll" type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                </th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[180px]">资产名称</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[120px]">资产编码</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[100px]">型号</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[80px]">类别</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 w-20">状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="labelTable" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                    <template id="labelRowTemplate">
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-3 py-3">
+                                <input type="checkbox" class="label-row rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-id="">
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[200px]">
+                                    <div class="font-medium text-gray-900 truncate js-label-name" title=""></div>
+                                    <div class="text-xs text-gray-500 truncate js-label-workflow" title=""></div>
+                                </div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[140px] text-gray-700 truncate font-mono text-xs js-label-code" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[120px] text-gray-700 truncate text-xs js-label-model" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[100px] text-gray-700 truncate text-xs js-label-category" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <span class="js-label-status inline-flex items-center px-2 py-1 rounded-full text-xs font-medium"></span>
+                            </td>
+                        </tr>
+                    </template>
+                </div>
+                <div class="px-4 py-3 border-t border-gray-200 bg-gray-50 flex items-center justify-between text-sm text-gray-600">
+                    <div>共 <span id="labelTotal" class="font-medium">0</span> 条</div>
+                    <div class="flex items-center gap-2">
+                        <button id="labelPrev" class="px-3 py-1 border border-gray-300 bg-white rounded text-gray-600 hover:bg-gray-100 disabled:opacity-50">上一页</button>
+                        <span class="text-gray-500">第 <span id="labelPage" class="font-medium">1</span> / <span id="labelTotalPages" class="font-medium">1</span> 页</span>
+                        <button id="labelNext" class="px-3 py-1 border border-gray-300 bg-white rounded text-gray-600 hover:bg-gray-100 disabled:opacity-50">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="panelAcceptance" class="hidden space-y-4">
+            <div class="bg-white rounded-lg border border-gray-200 shadow-sm">
+                <div class="p-4 border-b border-gray-200">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">验收转固</span>
+                                验收转固单打印
+                            </h2>
+                            <p class="text-sm text-gray-600 mt-1">来源：采购入库流程，按统一验收转固模板批量打印</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="inline-flex rounded-lg border border-gray-200 bg-white p-1 text-xs" role="group">
+                                <button type="button" data-accept-status="pending" class="px-3 py-1.5 rounded-md bg-blue-600 text-white font-medium">待打印</button>
+                                <button type="button" data-accept-status="printed" class="px-3 py-1.5 rounded-md text-gray-600 hover:bg-gray-100">已打印</button>
+                                <button type="button" data-accept-status="" class="px-3 py-1.5 rounded-md text-gray-600 hover:bg-gray-100">全部</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 mt-4">
+                        <input id="acceptKeyword" type="text" placeholder="搜索流程号/资产编号/名称" class="flex-1 min-w-[200px] px-3 py-2 border border-gray-300 rounded-lg text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                        <input id="acceptStart" type="date" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                        <span class="text-gray-400">-</span>
+                        <input id="acceptEnd" type="date" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                        <button id="acceptSearch" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200">筛选</button>
+                        <button id="acceptPrint" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">批量打印</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 w-12">
+                                    <input id="acceptCheckAll" type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                </th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[120px]">流程号</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[140px]">发起时间</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[140px]">完成时间</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[100px]">打印人</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 w-20">状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="acceptTable" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                    <template id="acceptRowTemplate">
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-3 py-3">
+                                <input type="checkbox" class="accept-row rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-id="">
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[150px] font-medium text-gray-900 truncate js-accept-workflow" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[160px] text-gray-700 truncate text-xs js-accept-start" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[160px] text-gray-700 truncate text-xs js-accept-finish" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[120px] text-gray-700 truncate text-xs js-accept-user" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <span class="js-accept-status inline-flex items-center px-2 py-1 rounded-full text-xs font-medium"></span>
+                            </td>
+                        </tr>
+                    </template>
+                </div>
+                <div class="px-4 py-3 border-t border-gray-200 bg-gray-50 flex items-center justify-between text-sm text-gray-600">
+                    <div>共 <span id="acceptTotal" class="font-medium">0</span> 条</div>
+                    <div class="flex items-center gap-2">
+                        <button id="acceptPrev" class="px-3 py-1 border border-gray-300 bg-white rounded text-gray-600 hover:bg-gray-100 disabled:opacity-50">上一页</button>
+                        <span class="text-gray-500">第 <span id="acceptPage" class="font-medium">1</span> / <span id="acceptTotalPages" class="font-medium">1</span> 页</span>
+                        <button id="acceptNext" class="px-3 py-1 border border-gray-300 bg-white rounded text-gray-600 hover:bg-gray-100 disabled:opacity-50">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="panelOutbound" class="hidden space-y-4">
+            <div class="bg-white rounded-lg border border-gray-200 shadow-sm">
+                <div class="p-4 border-b border-gray-200">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">固定资产出库</span>
+                                出库单打印
+                            </h2>
+                            <p class="text-sm text-gray-600 mt-1">来源：采购入库后首次分配流程；后续分配生成资产变更表</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="inline-flex rounded-lg border border-gray-200 bg-white p-1 text-xs" role="group">
+                                <button type="button" data-outbound-status="pending" class="px-3 py-1.5 rounded-md bg-blue-600 text-white font-medium">待打印</button>
+                                <button type="button" data-outbound-status="printed" class="px-3 py-1.5 rounded-md text-gray-600 hover:bg-gray-100">已打印</button>
+                                <button type="button" data-outbound-status="" class="px-3 py-1.5 rounded-md text-gray-600 hover:bg-gray-100">全部</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 mt-4">
+                        <input id="outboundKeyword" type="text" placeholder="搜索流程号/资产编号/名称" class="flex-1 min-w-[200px] px-3 py-2 border border-gray-300 rounded-lg text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                        <input id="outboundStart" type="date" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                        <span class="text-gray-400">-</span>
+                        <input id="outboundEnd" type="date" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                        <button id="outboundSearch" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200">筛选</button>
+                        <button id="outboundPrint" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">批量打印</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 w-12">
+                                    <input id="outboundCheckAll" type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                </th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[180px]">资产名称</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[120px]">资产编码</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[100px]">型号</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[80px]">类别</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[100px]">责任人</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 w-20">状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="outboundTable" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                    <template id="outboundRowTemplate">
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-3 py-3">
+                                <input type="checkbox" class="outbound-row rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-id="">
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[200px]">
+                                    <div class="font-medium text-gray-900 truncate js-outbound-name" title=""></div>
+                                    <div class="text-xs text-gray-500 truncate js-outbound-workflow" title=""></div>
+                                </div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[140px] text-gray-700 truncate font-mono text-xs js-outbound-code" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[120px] text-gray-700 truncate text-xs js-outbound-model" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[100px] text-gray-700 truncate text-xs js-outbound-category" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[120px] text-gray-700 truncate text-xs js-outbound-user" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <span class="js-outbound-status inline-flex items-center px-2 py-1 rounded-full text-xs font-medium"></span>
+                            </td>
+                        </tr>
+                    </template>
+                </div>
+                <div class="px-4 py-3 border-t border-gray-200 bg-gray-50 flex items-center justify-between text-sm text-gray-600">
+                    <div>共 <span id="outboundTotal" class="font-medium">0</span> 条</div>
+                    <div class="flex items-center gap-2">
+                        <button id="outboundPrev" class="px-3 py-1 border border-gray-300 bg-white rounded text-gray-600 hover:bg-gray-100 disabled:opacity-50">上一页</button>
+                        <span class="text-gray-500">第 <span id="outboundPage" class="font-medium">1</span> / <span id="outboundTotalPages" class="font-medium">1</span> 页</span>
+                        <button id="outboundNext" class="px-3 py-1 border border-gray-300 bg-white rounded text-gray-600 hover:bg-gray-100 disabled:opacity-50">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="panelChange" class="hidden space-y-4">
+            <div class="bg-white rounded-lg border border-gray-200 shadow-sm">
+                <div class="p-4 border-b border-gray-200">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">资产变更表</span>
+                                变更表导出
+                            </h2>
+                            <p class="text-sm text-gray-600 mt-1">按上次导出时间至当前生成 .xlsx，对比快照变更</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="inline-flex rounded-lg border border-gray-200 bg-white p-1 text-xs" role="group">
+                                <button type="button" data-change-filter="pending" class="px-3 py-1.5 rounded-md bg-blue-600 text-white font-medium">待打印</button>
+                                <button type="button" data-change-filter="printed" class="px-3 py-1.5 rounded-md text-gray-600 hover:bg-gray-100">已打印</button>
+                                <button type="button" data-change-filter="" class="px-3 py-1.5 rounded-md text-gray-600 hover:bg-gray-100">全部</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 mt-4">
+                        <span id="changeRangeHint" class="text-sm text-gray-600">--</span>
+                        <button id="changeRefresh" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200">获取待打印</button>
+                        <button id="changeExport" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">打印 / 导出</button>
+                    </div>
+                </div>
+                <div id="changeStatus" class="alert hidden mt-4"></div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 w-12">
+                                    <input id="changeCheckAll" type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                </th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[200px]">时间段</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[160px]">获取时间</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[100px]">打印人</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 min-w-[140px]">打印时间</th>
+                                <th class="px-3 py-3 text-left font-medium text-gray-700 w-20">状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="changeTable" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                    <template id="changeRowTemplate">
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-3 py-3">
+                                <input type="checkbox" class="change-row rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-key="">
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[250px] text-gray-700 truncate text-xs js-change-range" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[180px] text-gray-700 truncate text-xs js-change-snapshot" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[120px] text-gray-700 truncate text-xs js-change-printed-by" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[160px] text-gray-700 truncate text-xs js-change-printed-at" title=""></div>
+                            </td>
+                            <td class="px-3 py-3">
+                                <div class="max-w-[120px] text-gray-700 truncate text-xs js-change-status" title=""></div>
+                            </td>
+                        </tr>
+                    </template>
+                </div>
+                <div class="px-4 py-3 border-t border-gray-200 bg-gray-50 flex items-center justify-between text-sm text-gray-600">
+                    <div>共 <span id="changeTotal" class="font-medium">0</span> 条</div>
+                    <div class="flex items-center gap-2">
+                        <button id="changePrev" class="px-3 py-1 border border-gray-300 bg-white rounded text-gray-600 hover:bg-gray-100 disabled:opacity-50">上一页</button>
+                        <span class="text-gray-500">第 <span id="changePage" class="font-medium">1</span> / <span id="changeTotalPages" class="font-medium">1</span> 页</span>
+                        <button id="changeNext" class="px-3 py-1 border border-gray-300 bg-white rounded text-gray-600 hover:bg-gray-100 disabled:opacity-50">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    <template id="changeHistoryTemplate">
+        <div class="flex flex-col gap-2">
+            <div class="text-sm text-gray-600">变更历史</div>
+            <div id="changeHistoryList" class="divide-y divide-gray-200 max-h-[60vh] overflow-y-auto"></div>
+        </div>
+    </template>
+    <template id="changeHistoryRowTemplate">
+        <div class="px-4 py-3 text-sm text-gray-800">
+            <div class="flex items-center gap-3">
+                <div class="js-change-history-date"></div>
+                <div class="js-change-history-user"></div>
+                <div class="js-change-history-action"></div>
+            </div>
+            <div class="js-change-history-desc text-xs text-gray-500"></div>
+        </div>
+    </template>
+    <!-- 资产标签预览弹窗 -->
+    <div id="labelPreviewModal" class="modal-overlay hidden flex items-center justify-center" role="dialog" aria-modal="true">
+        <div class="modal-panel modal-panel-lg w-full" style="width: 88vw; max-width: 1200px; max-height: 94vh;">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">资产标签打印预览</h3>
+                    <p class="modal-subtitle">按所选资产生成的 PDF。</p>
+                </div>
+                <button id="labelPreviewClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body space-y-3">
+                <div id="labelPreviewError" class="alert alert-error hidden"></div>
+                <div id="labelPreviewLoading" class="flex items-center gap-2 text-sm text-gray-600">
+                    <span class="animate-spin h-4 w-4 border-2 border-gray-300 border-t-blue-500 rounded-full"></span>
+                    <span>生成 PDF 中，请稍候...</span>
+                </div>
+                <div class="text-xs text-gray-500">预览可拖动放大。</div>
+                <div id="labelPreviewFrameWrap" class="hidden border border-gray-200 rounded-xl overflow-auto resize" style="min-height: 600px; height: 82vh; max-height: 88vh; resize: both;">
+                    <embed id="labelPreviewFrame" class="w-full h-full bg-gray-50 block" style="width: 100%; height: 100%;" type="application/pdf" title="标签预览" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a id="labelPreviewDownload" class="btn btn-primary hidden" href="#" download="资产标签.pdf">下载 PDF</a>
+                <button id="labelPreviewCloseFooter" class="btn btn-secondary">关闭</button>
+            </div>
+        </div>
+    </div>
+    <div id="acceptPreviewModal" class="modal-overlay hidden flex items-center justify-center" role="dialog" aria-modal="true">
+        <div class="modal-panel modal-panel-lg w-full" style="width: 88vw; max-width: 1200px; max-height: 94vh;">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="printPreviewTitle" class="modal-title">验收转固单打印预览</h3>
+                    <p id="printPreviewSubtitle" class="modal-subtitle">按所选验收转固流程生成的 PDF。</p>
+                </div>
+                <button id="acceptPreviewClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body space-y-3">
+                <div id="acceptPreviewError" class="alert alert-error hidden"></div>
+                <div id="acceptPreviewLoading" class="flex items-center gap-2 text-sm text-gray-600">
+                    <span class="animate-spin h-4 w-4 border-2 border-gray-300 border-t-blue-500 rounded-full"></span>
+                    <span>生成 PDF 中，请稍候...</span>
+                </div>
+                <div class="text-xs text-gray-500">预览可拖动放大。</div>
+                <div id="acceptPreviewFrameWrap" class="hidden border border-gray-200 rounded-xl overflow-auto resize" style="min-height: 600px; height: 82vh; max-height: 88vh; resize: both;">
+                    <embed id="acceptPreviewFrame" class="w-full h-full bg-gray-50 block" style="width: 100%; height: 100%;" type="application/pdf" title="验收转固单预览" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a id="acceptPreviewDownload" class="btn btn-primary hidden" href="#" download="验收转固单.pdf">下载 PDF</a>
+                <button id="acceptPreviewCloseFooter" class="btn btn-secondary">关闭</button>
+            </div>
+        </div>
+    </div>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

@@ -1,0 +1,85 @@
+{{define "workflow_lifecycle_simple"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-lifecycle-simple" data-role="{{.role}}" data-roles="{{.roles_str}}">
+    {{template "_nav" .}}
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6"><a href="/workflow/pending" class="text-blue-600 hover:text-blue-800">&larr; 返回待办</a></div>
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 border-b border-gray-100 pb-5">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">{{.page_title}}</h1>
+                    <p class="mt-2 text-sm text-gray-500">流程编号：<span class="font-medium text-gray-800">{{.workflow.ID}}</span></p>
+                </div>
+                <div class="text-sm text-gray-600 lg:text-right">
+                    <div>当前步骤：<span class="font-semibold text-gray-900">{{.current_step_name}}</span></div>
+                    <div class="mt-1">处理角色：<span class="font-semibold text-gray-900">{{.current_role_name}}</span></div>
+                    <div class="mt-1">状态：<span class="font-semibold text-gray-900">{{.workflow.GetStatusName}}</span></div>
+                </div>
+            </div>
+            <section class="mt-6">
+                <h2 class="text-lg font-semibold text-gray-900 mb-3">流程数据</h2>
+                <pre id="lifecycleFormData" class="text-sm bg-gray-900 text-gray-100 rounded-lg p-4 overflow-auto whitespace-pre-wrap"></pre>
+            </section>
+            <form id="lifecycleWorkflowForm" class="mt-6 border-t border-gray-100 pt-6" data-workflow-id="{{.workflow.ID}}">
+                <label class="block text-sm font-medium text-gray-700 mb-2" for="lifecycleComment">处理意见</label>
+                <textarea id="lifecycleComment" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入处理意见（可选）"></textarea>
+                <div id="lifecycleError" class="hidden mt-3 px-4 py-3 rounded-lg bg-red-50 text-red-700 text-sm"></div>
+                <div class="mt-4 flex justify-end gap-3">
+                    <button type="button" id="lifecycleReject" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">拒绝</button>
+                    <button type="submit" id="lifecycleApprove" class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">通过</button>
+                </div>
+            </form>
+        </div>
+    </main>
+    {{template "_scripts" .}}
+    <script>
+      (function () {
+        var formData = {{json .workflow.FormData}};
+        var pre = document.getElementById("lifecycleFormData");
+        if (pre) pre.textContent = JSON.stringify(formData || {}, null, 2);
+        var form = document.getElementById("lifecycleWorkflowForm");
+        if (!form) return;
+        var workflowId = form.getAttribute("data-workflow-id");
+        var comment = document.getElementById("lifecycleComment");
+        var errorEl = document.getElementById("lifecycleError");
+        var rejectBtn = document.getElementById("lifecycleReject");
+        function showError(message) {
+          if (!errorEl) return;
+          errorEl.textContent = message || "提交失败";
+          errorEl.classList.remove("hidden");
+        }
+        async function submitWorkflow(action) {
+          if (errorEl) {
+            errorEl.textContent = "";
+            errorEl.classList.add("hidden");
+          }
+          var response = await fetchJSON("/api/workflow/" + encodeURIComponent(workflowId) + "/handle", {
+            method: "POST",
+            body: JSON.stringify({ action: action, comment: comment ? comment.value : "", form_data: {} }),
+          });
+          var data = response && response.data ? response.data : response;
+          if (!data || data.code !== 0) throw new Error((data && data.message) || "提交失败");
+          window.location.href = "/workflow/pending";
+        }
+        form.addEventListener("submit", function (event) {
+          event.preventDefault();
+          submitWorkflow("approve").catch(function (err) { showError(err && err.message); });
+        });
+        if (rejectBtn) {
+          rejectBtn.addEventListener("click", function () {
+            if (!window.confirm("确认拒绝此流程？")) return;
+            submitWorkflow("reject").catch(function (err) { showError(err && err.message); });
+          });
+        }
+      })();
+    </script>
+</body>
+</html>
+{{end}}

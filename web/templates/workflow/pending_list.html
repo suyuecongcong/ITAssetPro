@@ -1,0 +1,889 @@
+{{define "pending_list.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+    <!-- 优先加载官方企业微信 JS-SDK，失败时回退到本地备份 -->
+    <script>
+        (function () {
+            const primary = "https://res.wx.qq.com/open/js/jweixin-1.6.0.js";
+            const backup = "/static/js/vendor/jweixin-1.6.0.js?v=20251229";
+
+            function loadScript(src) {
+                return new Promise(function (resolve, reject) {
+                    if (document.querySelector(`script[src="${src}"]`)) {
+                        resolve(true);
+                        return;
+                    }
+                    const script = document.createElement("script");
+                    script.src = src;
+                    script.async = true;
+                    script.onload = function () {
+                        resolve(true);
+                    };
+                    script.onerror = function (err) {
+                        reject(err || new Error("load script failed: " + src));
+                    };
+                    document.head.appendChild(script);
+                });
+            }
+
+            loadScript(primary).catch(function () {
+                return loadScript(backup);
+            });
+        })();
+    </script>
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-pending" data-role="{{.role}}" data-roles="{{.roles_str}}" data-user-id="{{.user.ID}}">
+    {{- $hasEmployee := or .has_employee_role (hasRole .roles "employee") -}}
+    {{- $canApproveReturn := or .can_handle_return (hasAnyRole .roles "admin" "asset_admin" "it_engineer") -}}
+    {{- $canHandleRepairs := or .can_handle_repair (hasAnyRole .roles "admin" "asset_admin" "it_engineer") -}}
+    {{- $isEmployee := $hasEmployee -}}
+    {{- $isAdmin := hasRole .roles "admin" -}}
+    {{- $canInventory := or $hasEmployee (hasAnyRole .roles "asset_admin" "it_engineer" "admin") -}}
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <h1 class="text-2xl font-bold text-gray-800 mb-6">{{.page_title}}</h1>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+            <section id="repairsReturnCard" class="bg-white rounded-xl shadow-sm p-4 hidden">
+                <div class="flex items-center justify-between gap-3 mb-3">
+                    <div>
+                        <h2 class="text-lg font-semibold text-gray-800">待归还确认</h2>
+                        <p class="text-sm text-gray-500">管理员在此确认资产归还</p>
+                    </div>
+                    <a href="/assets" class="text-sm text-blue-600 hover:text-blue-800">前往资产列表</a>
+                </div>
+                <ul id="repairsReturnList" class="divide-y divide-gray-200"></ul>
+                <div id="repairsReturnEmpty" class="text-sm text-gray-500 py-3 hidden">暂无待处理归还请求</div>
+            </section>
+
+            <section id="repairsScrapCard" class="bg-white rounded-xl shadow-sm p-4 hidden">
+                <div class="flex items-center justify-between gap-3 mb-3">
+                    <div>
+                        <h2 class="text-lg font-semibold text-gray-800">待处理处置</h2>
+                        <p class="text-sm text-gray-500">查看报废申请并处理</p>
+                    </div>
+                    <a href="/assets" class="text-sm text-blue-600 hover:text-blue-800">前往资产列表</a>
+                </div>
+                <ul id="repairsScrapList" class="divide-y divide-gray-200"></ul>
+                <div id="repairsScrapEmpty" class="text-sm text-gray-500 py-3 hidden">暂无待处理处置请求</div>
+            </section>
+        </div>
+        <div id="pendingAcceptCard" class="bg-white rounded-xl shadow-sm p-4 mb-6 hidden">
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-800">待接受资产</h2>
+                    <p class="text-sm text-gray-500">可批量确认或拒绝，支持部分成功返回原因</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button id="pendingAcceptReject" class="btn btn-secondary btn-sm">批量拒绝</button>
+                    <button id="pendingAcceptConfirm" class="btn btn-primary btn-sm">批量确认</button>
+                </div>
+            </div>
+            <div class="border border-gray-100 rounded-lg divide-y" id="pendingAcceptListWrap">
+                <div id="pendingAcceptEmpty" class="py-6 text-center text-sm text-gray-500">暂无待接受资产</div>
+                <ul id="pendingAcceptList" class="divide-y hidden"></ul>
+            </div>
+        </div>
+        
+        <!-- 状态切换标签 -->
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
+            <div class="flex gap-2">
+                <button id="tabPending" class="px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white inline-flex items-center gap-2">
+                    待处理
+                    <span id="pendingCount" class="px-2 py-0.5 text-xs rounded-full bg-white/20">0</span>
+                </button>
+                <button id="tabProcessed" class="px-4 py-2 text-sm font-medium rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 inline-flex items-center gap-2">
+                    已处理
+                    <span id="processedCount" class="px-2 py-0.5 text-xs rounded-full bg-gray-200 text-gray-700">0</span>
+                </button>
+                <button id="tabCompleted" class="px-4 py-2 text-sm font-medium rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 inline-flex items-center gap-2">
+                    已完成
+                    <span id="completedCount" class="px-2 py-0.5 text-xs rounded-full bg-gray-200 text-gray-700">0</span>
+                </button>
+            </div>
+            <div class="flex items-center gap-2">
+                <input id="workflowSearchInput" type="text" class="w-full lg:w-96 px-3 py-2 text-sm border border-gray-300 rounded-lg" placeholder="搜索流程编号/采购申请单/报销单号/合同编号/资产名称/资产类别" />
+                <button id="workflowSearchBtn" class="px-3 py-2 text-sm border border-blue-200 text-blue-600 rounded-lg hover:bg-blue-50">搜索</button>
+                <button id="workflowSearchClearBtn" class="px-3 py-2 text-sm border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50">清空</button>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+            <div class="w-full" style="overflow-x: auto;">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead id="employeeTableHead" class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">流程编号</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">业务类型</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase" id="stepHeader">当前步骤</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">下一处理</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">发起人</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase" id="timeHeader">发起时间</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">最新处理</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">描述</th>
+                        </tr>
+                    </thead>
+                    <tbody id="workflowTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                </table>
+            </div>
+        </div>
+        <div id="workflowPagination" class="px-6 py-4 border border-t-0 border-gray-200 bg-white rounded-b-xl flex flex-wrap gap-4 justify-between items-center text-sm text-gray-600 mt-[-1px]">
+            <div class="flex flex-wrap items-center gap-3">
+                <span>共 <span id="workflowTotal">0</span> 条记录</span>
+                <label class="flex items-center gap-2">每页
+                    <select id="workflowPageSize" class="border border-gray-300 rounded px-2 py-1">
+                        <option value="20" selected>20</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                </label>
+                <span>共 <span id="workflowTotalPages">1</span> 页</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="workflowPrevPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">上一页</button>
+                <span>第 <span id="workflowCurrentPage">1</span> / <span id="workflowTotalPagesDisplay">1</span> 页</span>
+                <button id="workflowNextPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">下一页</button>
+            </div>
+            <div class="flex items-center gap-2">
+                <span>跳至</span>
+                <input id="workflowGotoPage" type="number" min="1" class="w-20 px-2 py-1 border border-gray-300 rounded" placeholder="页码">
+                <button id="workflowGotoBtn" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50">跳转</button>
+            </div>
+        </div>
+    </main>
+    <div id="workflowRepairModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="workflowRepairModalTitle" class="modal-title">维修处理</h3>
+                    <p id="workflowRepairModalSubtitle" class="modal-subtitle text-sm text-gray-500">查看故障描述并填写处理结果</p>
+                </div>
+                <button id="workflowRepairModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-4">
+                    <div class="rounded-lg border border-gray-100 bg-gray-50 p-3">
+                        <div class="text-sm font-semibold text-gray-800">问题描述</div>
+                        <div id="workflowRepairFaultDesc" class="mt-2 text-sm text-gray-700 break-words">-</div>
+                    </div>
+                    <div>
+                        <label class="form-label">处理结果</label>
+                        <textarea id="workflowRepairResult" rows="3" class="form-textarea" placeholder="如：更换内存、升级硬盘等"></textarea>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <label class="form-label mb-0">更新资产规格（如有升级/更换）</label>
+                            <span id="workflowRepairCategoryTag" class="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-700">维修</span>
+                        </div>
+                        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="form-label">CPU</label>
+                                <input id="workflowRepairCPU" type="text" class="form-input" placeholder="如：i7-13700" />
+                            </div>
+                            <div data-spec-field="memory">
+                                <div class="flex items-center justify-between">
+                                    <label class="form-label mb-0">内存</label>
+                                    <button type="button" class="text-xs text-blue-600 hover:text-blue-800" data-spec-add="memory">+ 添加条目</button>
+                                </div>
+                                <div class="space-y-2" data-spec-list="memory" data-spec-optional="1">
+                                    <div class="flex items-center gap-2" data-spec-row="true">
+                                        <input type="text" class="flex-1 form-input" data-spec-input placeholder="如：32GB" />
+                                        <button type="button" class="px-2 py-1 text-gray-500 hover:text-red-600" data-spec-remove="memory">✕</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div data-spec-field="storage">
+                                <div class="flex items-center justify-between">
+                                    <label class="form-label mb-0">存储</label>
+                                    <button type="button" class="text-xs text-blue-600 hover:text-blue-800" data-spec-add="storage">+ 添加条目</button>
+                                </div>
+                                <div class="space-y-2" data-spec-list="storage" data-spec-optional="1">
+                                    <div class="flex items-center gap-2" data-spec-row="true">
+                                        <input type="text" class="flex-1 form-input" data-spec-input placeholder="如：1TB SSD" />
+                                        <button type="button" class="px-2 py-1 text-gray-500 hover:text-red-600" data-spec-remove="storage">✕</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="form-label">GPU</label>
+                                <input id="workflowRepairGPU" type="text" class="form-input" placeholder="如：RTX 4060" />
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <label class="form-label">其他说明</label>
+                            <input id="workflowRepairOther" type="text" class="form-input" placeholder="其他更新说明（选填）" />
+                        </div>
+                    </div>
+                    <div id="workflowRepairModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div class="flex justify-end gap-3">
+                    <button id="workflowRepairModalCancel" class="btn btn-secondary">取消</button>
+                    <button id="workflowRepairModalSubmit" class="btn btn-primary">完成处理</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {{if $canApproveReturn}}
+    <div id="workflowReturnModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="workflowReturnModalTitle" class="modal-title">归还确认</h3>
+                    <p id="workflowReturnModalSubtitle" class="modal-subtitle text-sm text-gray-500">查看归还原因并完成确认</p>
+                </div>
+                <button id="workflowReturnModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body space-y-4">
+                <section class="rounded-lg border border-gray-100 bg-gray-50 p-3">
+                    <div class="text-sm font-semibold text-gray-800">归还原因</div>
+                    <div id="workflowReturnRemarkView" class="mt-2 text-sm text-gray-700 break-words">-</div>
+                </section>
+                <section class="space-y-3">
+                    <div>
+                        <label class="form-label">归库位置 *</label>
+                        <input id="workflowReturnLocation" type="text" class="form-input" placeholder="请填写资产归库后的存放位置">
+                    </div>
+                    <div>
+                        <label class="form-label">资产状态检查</label>
+                        <select id="workflowReturnCondition" class="form-select">
+                            <option value="good">完好</option>
+                            <option value="damaged">有损坏</option>
+                            <option value="needs_repair">需要维修</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">备注</label>
+                        <textarea id="workflowReturnComment" rows="2" class="form-textarea" placeholder="如有损坏或其他情况请说明"></textarea>
+                    </div>
+                </section>
+                <div id="workflowReturnModalError" class="alert alert-error hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <div class="flex justify-end gap-3">
+                    <button id="workflowReturnModalReject" class="btn btn-secondary">拒绝</button>
+                    <button id="workflowReturnModalSubmit" class="btn btn-primary">确认归还</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {{end}}
+    <div id="workflowTransferModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">资产转移确认</h3>
+                    <p class="modal-subtitle text-sm text-gray-500">请确认是否接受该资产转移</p>
+                </div>
+                <button id="workflowTransferModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body space-y-4">
+                <section class="rounded-lg border border-gray-100 bg-gray-50 p-3 text-sm text-gray-700 space-y-2">
+                    <div><span class="text-gray-500">转移备注：</span><span id="workflowTransferRemarkView" class="font-medium text-gray-900 break-words">-</span></div>
+                    <div><span class="text-gray-500">目标责任人：</span><span id="workflowTransferTargetUserView" class="font-medium text-gray-900">-</span></div>
+                    <div><span class="text-gray-500">目标部门：</span><span id="workflowTransferTargetDeptView" class="font-medium text-gray-900">-</span></div>
+                    <div><span class="text-gray-500">目标位置：</span><span id="workflowTransferTargetLocationView" class="font-medium text-gray-900 break-words">-</span></div>
+                </section>
+                <div>
+                    <label class="form-label">备注（可选）</label>
+                    <textarea id="workflowTransferComment" rows="2" class="form-textarea" placeholder="如拒绝请填写原因"></textarea>
+                </div>
+                <div id="workflowTransferModalError" class="alert alert-error hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <div class="flex justify-end gap-3">
+                    <button id="workflowTransferModalReject" class="btn btn-secondary">拒绝</button>
+                    <button id="workflowTransferModalSubmit" class="btn btn-primary">确认接收</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="workflowDelegateModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">转办流程</h3>
+                    <p class="modal-subtitle text-sm text-gray-500">仅支持转办给当前步骤同角色人员</p>
+                </div>
+                <button id="workflowDelegateModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body space-y-4">
+                <div>
+                    <label class="form-label">转办给</label>
+                    <select id="workflowDelegateUserSelect" class="form-select">
+                        <option value="">请选择转办目标</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">备注（可选）</label>
+                    <textarea id="workflowDelegateComment" rows="3" class="form-textarea" placeholder="可填写转办原因"></textarea>
+                </div>
+                <div id="workflowDelegateModalError" class="alert alert-error hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <div class="flex justify-end gap-3">
+                    <button id="workflowDelegateModalCancel" class="btn btn-secondary">取消</button>
+                    <button id="workflowDelegateModalSubmit" class="btn btn-primary">确认转办</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{if $canApproveReturn}}
+    <div id="returnModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="returnModalTitle" class="modal-title">申请归还</h3>
+                    <p id="returnModalSubtitle" class="modal-subtitle">提交归还申请，由<span data-role-label="admin">管理员</span>审核。</p>
+                </div>
+                <button id="returnModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-3">
+                    <div>
+                        <label class="form-label">当前资产</label>
+                        <p id="returnModalAssetSummary" class="text-sm font-medium text-gray-900">-</p>
+                    </div>
+                    <div>
+                        <label class="form-label">备注（可选）</label>
+                        <textarea id="returnModalRemark" rows="3" class="form-textarea" placeholder="请输入归还说明"></textarea>
+                    </div>
+                    <div id="returnModalLocationSection" class="hidden">
+                        <label class="form-label">归库后存放位置</label>
+                        <input id="returnModalLocation" type="text" class="form-input" placeholder="例如：总部-仓库A-货架3" />
+                    </div>
+                    <div id="returnModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="returnModalCancel" class="btn btn-secondary">取消</button>
+                <button id="returnModalSubmit" class="btn btn-success">提交</button>
+            </div>
+        </div>
+    </div>
+    {{end}}
+
+    <!-- 盘点任务处理弹窗 -->
+    <div id="inventoryTaskModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="inventoryModalTitle" class="modal-title">盘点任务</h3>
+                    <p id="inventoryModalSubtitle" class="modal-subtitle">请根据当前资产状态提交结果。</p>
+                </div>
+                <button id="inventoryModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <form id="inventoryTaskForm" class="modal-body space-y-4">
+                <div class="bg-gray-50 rounded-lg p-3 text-sm text-gray-700 space-y-1.5">
+                    <p id="inventoryModalAsset" class="font-medium text-gray-900">-</p>
+                    <p id="inventoryModalPlan" class="text-xs text-gray-500">-</p>
+                    <p id="inventoryModalDue" class="text-xs text-gray-500">-</p>
+                    <p id="inventoryModalLocation" class="text-xs text-gray-500">-</p>
+                </div>
+                <div id="inventoryModalLastRecord" class="text-xs text-gray-500 bg-amber-50 border border-amber-100 rounded-lg p-3 hidden"></div>
+                <div class="text-xs text-gray-400">仅显示本次任务最近一次盘点，如需完整历史请联系管理员。</div>
+                <div class="flex flex-col gap-3 bg-blue-50 border border-blue-100 rounded-lg px-3 py-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="text-sm text-gray-700 space-y-0.5">
+                            <p class="font-medium text-gray-900">盘点方式</p>
+                            <p class="text-xs text-gray-600">必须在企业微信内使用扫一扫完成验证</p>
+                            <p id="inventoryModalQRStatus" class="text-xs text-gray-500 hidden"></p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button id="inventoryModalScanBtn" type="button" class="btn btn-primary btn-xs">企业微信扫一扫</button>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500">若非企业微信环境将无法扫码，请在企业微信内打开本页面。</p>
+                </div>
+                <div class="space-y-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-3">
+                    <div>
+                        <p class="text-sm font-medium text-gray-900">拍照取证（必填）</p>
+                        <p class="text-xs text-gray-600">扫码后请拍摄 3 张照片：资产标签、设备序列号、设备总体。</p>
+                    </div>
+                    <div class="grid gap-3 md:grid-cols-3">
+                        <div class="space-y-2">
+                            <label class="form-label text-xs">资产标签照片</label>
+                            <button type="button" class="btn btn-secondary btn-sm w-full" data-inventory-photo-source="label">选择照片来源</button>
+                            <input id="inventoryPhotoLabelCameraInput" type="file" accept="image/*" capture="environment" hidden />
+                            <input id="inventoryPhotoLabelAlbumInput" type="file" accept="image/*" hidden />
+                            <img id="inventoryPhotoLabelPreview" class="hidden w-full h-24 rounded border border-gray-200 object-cover" alt="资产标签照片预览" />
+                            <p id="inventoryPhotoLabelStatus" class="text-xs text-gray-500">未拍摄</p>
+                        </div>
+                        <div class="space-y-2">
+                            <label class="form-label text-xs">设备序列号照片</label>
+                            <button type="button" class="btn btn-secondary btn-sm w-full" data-inventory-photo-source="serial">选择照片来源</button>
+                            <input id="inventoryPhotoSerialCameraInput" type="file" accept="image/*" capture="environment" hidden />
+                            <input id="inventoryPhotoSerialAlbumInput" type="file" accept="image/*" hidden />
+                            <img id="inventoryPhotoSerialPreview" class="hidden w-full h-24 rounded border border-gray-200 object-cover" alt="设备序列号照片预览" />
+                            <p id="inventoryPhotoSerialStatus" class="text-xs text-gray-500">未拍摄</p>
+                        </div>
+                        <div class="space-y-2">
+                            <label class="form-label text-xs">设备总体照片</label>
+                            <button type="button" class="btn btn-secondary btn-sm w-full" data-inventory-photo-source="overview">选择照片来源</button>
+                            <input id="inventoryPhotoOverviewCameraInput" type="file" accept="image/*" capture="environment" hidden />
+                            <input id="inventoryPhotoOverviewAlbumInput" type="file" accept="image/*" hidden />
+                            <img id="inventoryPhotoOverviewPreview" class="hidden w-full h-24 rounded border border-gray-200 object-cover" alt="设备总体照片预览" />
+                            <p id="inventoryPhotoOverviewStatus" class="text-xs text-gray-500">未拍摄</p>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">盘点结果</label>
+                    <select id="inventoryResultSelect" class="form-select" required>
+                        <option value="matched">盘点正常</option>
+                        <option value="missing">设备缺失</option>
+                        <option value="mismatch">信息不符 / 其他问题</option>
+                    </select>
+                </div>
+                <div id="inventoryMessageGroup" class="hidden">
+                    <label class="form-label">异常说明</label>
+                    <textarea id="inventoryMessageInput" class="form-textarea" rows="3" placeholder="请说明盘点异常原因"></textarea>
+                </div>
+                <div>
+                    <label class="form-label">备注（可选）</label>
+                    <textarea id="inventoryRemarkInput" class="form-textarea" rows="2" placeholder="可填写盘点位置、标签编号等信息"></textarea>
+                </div>
+                <div id="inventoryModalError" class="alert alert-error hidden"></div>
+                <div id="inventoryModalSuccess" class="alert alert-success hidden"></div>
+            </form>
+            <div class="modal-footer">
+                <button id="inventoryModalCancel" class="btn btn-secondary">取消</button>
+                <button id="inventoryModalMarkMissing" class="btn btn-secondary">标记设备遗失</button>
+                <button id="inventoryModalSubmit" class="btn btn-primary">提交结果</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 盘点照片来源选择弹窗 -->
+    <div id="inventoryPhotoSourceModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-sm">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">选择照片来源</h3>
+                    <p class="modal-subtitle text-sm text-gray-500">选择拍照或从相册导入</p>
+                </div>
+                <button id="inventoryPhotoSourceClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body space-y-3">
+                <button id="inventoryPhotoSourceCameraBtn" type="button" class="btn btn-primary w-full">📷 立即拍照</button>
+                <button id="inventoryPhotoSourceAlbumBtn" type="button" class="btn btn-secondary w-full">🖼️ 从相册选择</button>
+            </div>
+            <div class="modal-footer">
+                <button id="inventoryPhotoSourceCancelBtn" type="button" class="btn btn-secondary w-full">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 工作流详情弹窗 -->
+    <div id="workflowDetailModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="detailModalTitle" class="modal-title">流程详情</h3>
+                    <p id="detailModalSubtitle" class="modal-subtitle">查看流程处理记录</p>
+                </div>
+                <button id="detailModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div id="detailModalContent" class="modal-body">
+                <div class="text-center text-gray-400 py-8">加载中...</div>
+            </div>
+            <div class="modal-footer">
+                <button id="detailModalCloseBtn" class="btn btn-secondary">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Templates -->
+    <script type="text/x-template" id="tpl-workflow-empty-pending">
+      <tr>
+        <td colspan="9" class="px-6 py-8 text-center text-gray-500">暂无待办事项</td>
+      </tr>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-empty-processed">
+      <tr>
+        <td colspan="9" class="px-6 py-8 text-center text-gray-500">暂无数据</td>
+      </tr>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-steps-empty">
+      <div class="text-center text-gray-400 py-4">暂无处理记录</div>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-row-pending">
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">
+          [[flowNo]]
+          [[assetInfo]]
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">[[businessName]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[stepName]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[nextHandler]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[initiator]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[createdAt]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">[[lastInfo]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm">[[actionBtn]]</td>
+        <td class="px-6 py-4 text-sm text-gray-500 max-w-xs truncate">[[descText]]</td>
+      </tr>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-asset-info">
+      <div class="text-xs text-gray-400 mt-1">[[text]]</div>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-last-info">
+      <div>[[action]] · [[handler]]</div>
+      <div class="text-xs text-gray-400">[[time]]</div>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-action-inventory">
+      <button data-open-inventory-task="[[taskId]]" class="px-3 py-1 bg-emerald-600 text-white rounded hover:bg-emerald-700">开始盘点</button>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-action-repair">
+      <button data-open-workflow-repair="[[workflowId]]" class="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700">去处理</button>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-action-return">
+      <button data-open-workflow-return="[[workflowId]]" class="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700">去处理</button>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-action-transfer">
+      <button data-open-workflow-transfer="[[workflowId]]" class="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700">去处理</button>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-action-default">
+      <a href="[[href]]" class="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700">去处理</a>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-action-withdraw">
+      <button data-withdraw-workflow="[[workflowId]]" data-withdraw-mode="[[withdrawMode]]" class="px-3 py-1 border border-amber-200 text-amber-700 rounded hover:bg-amber-50">撤回流程</button>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-row-processed">
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">[[flowNo]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">[[businessName]]</td>
+        <td class="px-6 py-4 whitespace-nowrap">
+          <span class="px-2 py-1 text-xs rounded-full [[statusClass]]">[[statusName]]</span>
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[nextHandler]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[initiator]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[updatedAt]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">[[lastInfo]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm">
+          <div class="flex items-center gap-2">
+            [[withdrawBtn]]
+            <button data-view-detail="[[id]]" class="px-3 py-1 border border-blue-200 text-blue-600 rounded hover:bg-blue-50">查看详情</button>
+          </div>
+        </td>
+        <td class="px-6 py-4 text-sm text-gray-500 max-w-xs truncate">[[remark]]</td>
+      </tr>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-row-completed">
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">
+          [[flowNo]]
+          [[assetInfo]]
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">[[businessName]]</td>
+        <td class="px-6 py-4 whitespace-nowrap">
+          <span class="px-2 py-1 text-xs rounded-full [[statusClass]]">[[statusName]]</span>
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">-</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[initiator]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[updatedAt]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">[[lastInfo]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm">
+          <button data-view-detail="[[id]]" class="px-3 py-1 border border-blue-200 text-blue-600 rounded hover:bg-blue-50">查看详情</button>
+        </td>
+        <td class="px-6 py-4 text-sm text-gray-500 max-w-xs truncate">[[remark]]</td>
+      </tr>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-step-item">
+      <div class="rounded-xl border border-gray-100 bg-white p-3">
+        <div class="flex items-start gap-4">
+          <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium [[actionClass]]">[[stepNo]]</div>
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-medium text-gray-800 break-words text-sm">[[stepName]]</span>
+              [[#if actionName]]<span class="px-2 py-0.5 text-xs rounded [[actionClass]]">[[actionName]]</span>[[/if]]
+            </div>
+            <div class="text-xs text-gray-500 mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              <span>角色：[[roleName]]</span>
+              <span>处理人：[[handler]]</span>
+              [[#if handledAt]]<span>时间：[[handledAt]]</span>[[/if]]
+            </div>
+            [[#if comment]]<div class="text-sm text-gray-700 mt-2 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2 break-words">备注/原因：[[comment]]</div>[[/if]]
+          </div>
+        </div>
+      </div>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-detail-loading">
+      <div class="text-center text-gray-400 py-8">加载中...</div>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-detail-error">
+      <div class="text-center text-red-500 py-8">加载失败</div>
+    </script>
+
+    <script type="text/x-template" id="tpl-repairs-return-item">
+      <li class="py-3 flex items-center justify-between gap-4">
+        <div>
+          <p class="text-sm font-semibold text-gray-900">[[assetNo]] · [[assetName]]</p>
+          <p class="text-xs text-gray-500">申请人：[[requester]] · 时间：[[requestedAt]]</p>
+          <p class="text-xs text-gray-500">备注：[[remark]]</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <a href="[[assetLink]]" class="text-sm text-blue-600 hover:text-blue-800">查看资产</a>
+        </div>
+      </li>
+    </script>
+
+    <script type="text/x-template" id="tpl-repairs-scrap-item">
+      <li class="py-3 flex items-center justify-between gap-4">
+        <div>
+          <p class="text-sm font-semibold text-gray-900">[[businessName]] #[[id]]</p>
+          <p class="text-xs text-gray-500">当前步骤：[[stepName]] · 发起人：[[initiator]]</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <a href="[[link]]" class="text-sm text-blue-600 hover:text-blue-800">去处理</a>
+        </div>
+      </li>
+    </script>
+
+    <script type="text/x-template" id="tpl-workflow-detail">
+      <div class="rounded-xl border border-gray-100 bg-gray-50 p-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="text-gray-500">状态</span>
+            <span class="px-2 py-0.5 text-xs rounded-full [[statusClass]]">[[statusName]]</span>
+          </div>
+          <div class="min-w-0"><span class="text-gray-500">发起人：</span><span class="break-words">[[initiator]]</span></div>
+          <div class="min-w-0"><span class="text-gray-500">创建时间：</span><span class="break-words">[[createdAt]]</span></div>
+          <div class="min-w-0"><span class="text-gray-500">更新时间：</span><span class="break-words">[[updatedAt]]</span></div>
+          [[#if nextStepName]]
+          <div class="min-w-0"><span class="text-gray-500">下一步骤：</span><span class="break-words">[[nextStepName]]</span></div>
+          <div class="min-w-0"><span class="text-gray-500">下一处理：</span><span class="break-words">[[nextHandler]]</span></div>
+          [[/if]]
+        </div>
+      </div>
+      [[#if formSectionsHtml]]
+      <div class="space-y-2">
+        <h4 class="font-medium text-gray-800 text-sm">流程表单信息</h4>
+        <div class="space-y-2">[[formSectionsHtml]]</div>
+      </div>
+      [[/if]]
+      <div class="flex items-center justify-between">
+        <h4 class="font-medium text-gray-800 text-sm">处理记录</h4>
+        <span class="text-xs text-gray-400">共 [[stepsCount]] 条</span>
+      </div>
+      <div class="space-y-2">[[stepsHtml]]</div>
+      [[#if batchWorkflowsHtml]]
+      <div class="mt-3">
+        <h4 class="font-medium text-gray-800 text-sm mb-2">同批次流程</h4>
+        [[batchWorkflowsHtml]]
+      </div>
+      [[/if]]
+    </script>
+
+    <!-- 维修弹窗规格行模板 -->
+    <script type="text/x-template" id="tpl-workflow-repair-spec-row">
+      <div class="flex items-center gap-2" data-spec-row="true">
+        <input type="text" class="flex-1 px-3 py-2 border border-gray-300 rounded text-sm" value="[[value]]" placeholder="[[placeholder]]" data-spec-input="true">
+        <button type="button" class="text-xs text-gray-600 px-2 py-1 border border-gray-200 rounded hover:text-red-600 hover:border-red-300" data-spec-remove="true">删除</button>
+      </div>
+    </script>
+
+    <!-- 员工工作流列表与详情 -->
+    <script type="text/x-template" id="tpl-employee-workflow-row">
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">[[flowNo]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">[[businessName]]</td>
+        <td class="px-6 py-4 whitespace-nowrap">
+          <span class="px-2 py-1 text-xs rounded-full [[statusClass]]">[[statusName]]</span>
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[initiator]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[updatedAt]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm">
+          <button data-employee-view-detail="[[workflowId]]" class="px-3 py-1 border border-blue-200 text-blue-600 rounded hover:bg-blue-50">查看详情</button>
+        </td>
+      </tr>
+    </script>
+
+    <script type="text/x-template" id="tpl-employee-workflow-step">
+      <div class="flex items-start gap-4 py-3 border-b border-gray-100 last:border-0">
+        <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium [[actionClass]]">[[stepNo]]</div>
+        <div class="flex-1">
+          <div class="flex items-center gap-2">
+            <span class="font-medium text-gray-800">[[stepName]]</span>
+            [[#if actionName]]<span class="px-2 py-0.5 text-xs rounded [[actionTagClass]]">[[actionName]]</span>[[/if]]
+          </div>
+          <div class="text-sm text-gray-500 mt-1">
+            <span>处理人：[[handler]]</span>
+            [[#if handledAt]]<span class="ml-4">时间：[[handledAt]]</span>[[/if]]
+          </div>
+          [[#if comment]]<div class="text-sm text-gray-600 mt-1 bg-gray-50 rounded px-2 py-1">[[comment]]</div>[[/if]]
+        </div>
+      </div>
+    </script>
+
+    <script type="text/x-template" id="tpl-employee-workflow-detail">
+      <div class="mb-4 p-3 bg-gray-50 rounded-lg">
+        <div class="grid grid-cols-2 gap-2 text-sm">
+          <div><span class="text-gray-500">状态：</span><span class="px-2 py-0.5 text-xs rounded-full [[statusClass]]">[[statusName]]</span></div>
+          <div><span class="text-gray-500">发起人：</span>[[initiator]]</div>
+          <div><span class="text-gray-500">创建时间：</span>[[createdAt]]</div>
+          <div><span class="text-gray-500">更新时间：</span>[[updatedAt]]</div>
+          [[#if nextStepName]]
+          <div><span class="text-gray-500">下一步骤：</span>[[nextStepName]]</div>
+          <div><span class="text-gray-500">下一处理：</span>[[nextHandler]]</div>
+          [[/if]]
+        </div>
+      </div>
+      [[#if formSectionsHtml]]
+      <div class="mb-4 space-y-2">
+        <h4 class="font-medium text-gray-800">流程表单信息</h4>
+        <div class="space-y-2">[[formSectionsHtml]]</div>
+      </div>
+      [[/if]]
+      <h4 class="font-medium text-gray-800 mb-3">处理记录</h4>
+      <div class="space-y-1">[[stepsHtml]]</div>
+    </script>
+
+    <!-- 管理员待接受资产（卡片样式） -->
+    <script type="text/x-template" id="tpl-pending-accept-item">
+      <li class="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3">
+        <div class="flex items-start gap-3 flex-1 min-w-0">
+          <input type="checkbox" class="pending-accept-check mt-1 h-4 w-4" data-asset-id="[[assetId]]" data-batch-id="[[batchId]]">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-semibold text-gray-900">[[assetNo]]</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">[[categoryName]]</span>
+            </div>
+            <div class="text-sm text-gray-700 mt-0.5">[[assetName]]</div>
+            <div class="text-xs text-gray-500 mt-1">部门：[[deptInfo]] · 存放：[[location]] · 责任人：[[userName]] · 归属：[[ownership]]</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <a href="[[assetLink]]" class="text-sm text-blue-600 hover:text-blue-800">查看详情</a>
+          <button data-accept-asset="[[assetId]]" class="px-4 py-2 text-sm rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">接受资产</button>
+        </div>
+      </li>
+    </script>
+
+    <script type="text/x-template" id="tpl-employee-workflow-row">
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">[[flowNo]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">[[businessName]]</td>
+        <td class="px-6 py-4 whitespace-nowrap">
+          <span class="px-2 py-1 text-xs rounded-full [[statusClass]]">[[statusName]]</span>
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[initiator]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[updatedAt]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm">
+          <button data-employee-view-detail="[[id]]" class="px-3 py-1 border border-blue-200 text-blue-600 rounded hover:bg-blue-50">查看详情</button>
+        </td>
+      </tr>
+    </script>
+
+    <script type="text/x-template" id="tpl-employee-workflow-step">
+      <div class="flex items-start gap-4 py-3 border-b border-gray-100 last:border-0">
+        <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium [[actionClass]]">[[stepNo]]</div>
+        <div class="flex-1">
+          <div class="flex items-center gap-2">
+            <span class="font-medium text-gray-800">[[stepName]]</span>
+            [[#if actionName]]<span class="px-2 py-0.5 text-xs rounded [[actionClass]]">[[actionName]]</span>[[/if]]
+          </div>
+          <div class="text-sm text-gray-500 mt-1">
+            <span>处理人：[[handler]]</span>
+            [[#if handledAt]]<span class="ml-4">时间：[[handledAt]]</span>[[/if]]
+          </div>
+          [[#if comment]]<div class="text-sm text-gray-600 mt-1 bg-gray-50 rounded px-2 py-1">[[comment]]</div>[[/if]]
+        </div>
+      </div>
+    </script>
+
+    <script type="text/x-template" id="tpl-employee-workflow-detail">
+      <div class="mb-4 p-3 bg-gray-50 rounded-lg">
+        <div class="grid grid-cols-2 gap-2 text-sm">
+          <div><span class="text-gray-500">状态：</span><span class="px-2 py-0.5 text-xs rounded-full [[statusClass]]">[[statusName]]</span></div>
+          <div><span class="text-gray-500">发起人：</span>[[initiator]]</div>
+          <div><span class="text-gray-500">创建时间：</span>[[createdAt]]</div>
+          <div><span class="text-gray-500">更新时间：</span>[[updatedAt]]</div>
+        </div>
+      </div>
+      <h4 class="font-medium text-gray-800 mb-3">处理记录</h4>
+      <div class="space-y-1">[[stepsHtml]]</div>
+    </script>
+
+    <script type="text/x-template" id="tpl-pending-accept-item">
+      <li class="py-3 flex items-center justify-between gap-4">
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-gray-900 truncate">[[assetNo]] · [[assetName]]</p>
+          <p class="text-xs text-gray-500 mt-1 truncate">领用人：[[userName]] · 部门/位置：[[deptInfo]] / [[location]] · 所有权：[[ownership]]</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="[[assetLink]]" class="text-sm text-blue-600 hover:text-blue-800">查看</a>
+          <label class="flex items-center gap-1 text-sm text-gray-600">
+            <input type="checkbox" class="pending-accept-check h-4 w-4" data-asset-id="[[assetId]]" data-batch-id="[[batchId]]">
+            选择
+          </label>
+          <button data-accept-asset="[[assetId]]" class="px-3 py-1 border border-blue-200 text-blue-600 rounded hover:bg-blue-50">接受资产</button>
+        </div>
+      </li>
+    </script>
+
+    <script type="text/x-template" id="tpl-employee-flow-row">
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-blue-600">[[assetNo]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">[[assetName]]</td>
+        <td class="px-6 py-4 whitespace-nowrap">
+          <span class="px-2 py-1 text-xs rounded-full [[statusClass]]">[[typeName]]</span>
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[reason]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">[[createdAt]]</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm">
+          <a href="[[assetLink]]" class="text-blue-600 hover:text-blue-800">查看资产</a>
+        </td>
+      </tr>
+    </script>
+
+    <script type="text/x-template" id="tpl-admin-pending-accept-item">
+      <li class="py-3 flex items-center justify-between gap-4">
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-gray-900 truncate">[[assetNo]] · [[assetName]]</p>
+          <p class="text-xs text-gray-500 mt-1 truncate">领用人：[[user]] · 部门：[[dept]] · 位置：[[location]]</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <a href="[[link]]" class="text-sm text-blue-600 hover:text-blue-800">查看</a>
+        </div>
+      </li>
+    </script>
+
+    <script type="text/x-template" id="tpl-admin-pending-repair-item">
+      <li class="py-3 flex items-center justify-between gap-4">
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-gray-900 truncate">[[assetNo]] · [[assetName]]</p>
+          <p class="text-xs text-gray-500 mt-1 truncate">申请人：[[user]] · 类型：[[category]]</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <a href="[[link]]" class="text-sm text-blue-600 hover:text-blue-800">查看</a>
+        </div>
+      </li>
+    </script>
+
+    {{template "_scripts" .}}
+  </body>
+</html>
+{{end}}

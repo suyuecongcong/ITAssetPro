@@ -1,0 +1,372 @@
+{{define "admin_license.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="admin-license" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6">
+
+        <!-- 页面标题 -->
+        <section class="bg-white rounded-2xl shadow-sm p-4 sm:p-6">
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <p class="text-xs uppercase text-blue-500">系统管理</p>
+                    <h1 class="text-xl sm:text-2xl font-bold text-gray-900 mt-1 sm:mt-2">授权管理</h1>
+                    <p class="text-xs sm:text-sm text-gray-500 mt-1 sm:mt-2">查看系统授权状态、管理授权码及设备信息</p>
+                </div>
+                <a href="/admin" class="btn btn-secondary btn-sm">返回</a>
+            </div>
+        </section>
+
+        <!-- 时钟异常警告 -->
+        {{if .status.clock_warning}}
+        <section class="bg-red-50 border border-red-200 rounded-2xl shadow-sm p-4">
+            <div class="flex items-start gap-3">
+                <svg class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                </svg>
+                <div>
+                    <h3 class="text-sm font-semibold text-red-800">系统时钟异常</h3>
+                    <p class="text-xs sm:text-sm text-red-700 mt-1">{{.status.clock_warning}}</p>
+                </div>
+            </div>
+        </section>
+        {{end}}
+
+        <!-- 统计卡片 -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- 版本 -->
+            <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                <div class="text-xs text-gray-500">当前版本</div>
+                <div class="mt-2 flex items-center gap-2">
+                    {{if .status.is_licensed}}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">商业版</span>
+                    {{else}}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">社区版</span>
+                    {{end}}
+                </div>
+                <div class="mt-1 text-xs text-gray-400">{{if .status.is_licensed}}已授权{{else}}免费使用{{end}}</div>
+            </div>
+            <!-- 资产额度 -->
+            <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                <div class="text-xs text-gray-500">资产额度</div>
+                <div class="mt-2">
+                    <span id="assetCount" class="text-2xl font-bold text-gray-900">{{.status.asset_count}}</span>
+                    <span class="text-sm text-gray-400">/ <span id="assetLimit">{{.status.asset_limit}}</span></span>
+                </div>
+                <div class="mt-2 w-full bg-gray-200 rounded-full h-1.5">
+                    <div id="assetProgressBar" class="h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div id="assetProgressText" class="mt-1 text-xs text-gray-400"></div>
+            </div>
+            <!-- 设备码 -->
+            <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100 col-span-2 lg:col-span-1">
+                <div class="flex items-center justify-between">
+                    <div class="text-xs text-gray-500">设备码</div>
+                    <button id="copyDeviceBtn" type="button" class="text-xs text-blue-500 hover:text-blue-700 flex items-center gap-1" title="复制设备码">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                        复制
+                    </button>
+                </div>
+                <div class="mt-2 font-mono text-xs sm:text-sm text-gray-800 break-all leading-relaxed" id="deviceCode">{{.status.device_code}}</div>
+                <div class="mt-1 text-xs text-gray-400">发送给管理员获取授权</div>
+            </div>
+            <!-- 到期时间 -->
+            <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                <div class="text-xs text-gray-500">到期时间</div>
+                <div class="mt-2 text-sm font-semibold {{if .status.is_licensed}}text-gray-900{{else}}text-gray-400{{end}}" id="licenseExpires">
+                    {{if .status.is_licensed}}{{if eq .status.expires_at "永久"}}永久有效{{else}}{{.status.expires_at}}{{end}}{{else}}长期有效{{end}}
+                </div>
+                <div class="mt-1 text-xs text-gray-400">{{if .status.is_licensed}}{{if eq .status.expires_at "永久"}}永久商业授权{{else}}商业授权到期{{end}}{{else}}社区版无期限{{end}}</div>
+            </div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+            <!-- 左侧 -->
+            <div class="space-y-4 lg:space-y-6">
+                <!-- 激活授权码 -->
+                <section class="bg-white rounded-2xl shadow-sm p-4 sm:p-6">
+                    <h2 class="text-base font-semibold text-gray-900 mb-4">激活授权</h2>
+                    <form id="activateForm" class="space-y-3">
+                        <div>
+                            <label class="form-label text-xs">授权码</label>
+                            <textarea id="licenseKeyInput" rows="3" class="form-textarea text-xs" placeholder="粘贴完整的授权码（ITAP. 开头）..." required></textarea>
+                            <p class="text-xs text-gray-400 mt-1">授权码约 400-500 字符，以 ITAP. 开头</p>
+                        </div>
+                        <div id="activateStatus" class="hidden text-xs rounded-lg p-2.5"></div>
+                        <button type="submit" id="activateBtn" class="btn btn-primary btn-sm w-full">
+                            <svg class="w-4 h-4 mr-1 -ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            激活授权
+                        </button>
+                    </form>
+                </section>
+
+                <!-- 使用说明 -->
+                <section class="bg-white rounded-2xl shadow-sm p-4 sm:p-6">
+                    <h2 class="text-base font-semibold text-gray-900 mb-3">使用说明</h2>
+                    <div class="space-y-2.5 text-xs text-gray-600">
+                        <div class="flex gap-2">
+                            <span class="flex-shrink-0 w-5 h-5 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-semibold">1</span>
+                            <span>点击上方复制按钮，获取当前设备码</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <span class="flex-shrink-0 w-5 h-5 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-semibold">2</span>
+                            <span>将设备码发送给系统管理员</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <span class="flex-shrink-0 w-5 h-5 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-semibold">3</span>
+                            <span>管理员生成授权码后，粘贴到激活框中</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <span class="flex-shrink-0 w-5 h-5 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xs font-semibold">4</span>
+                            <span>点击激活，系统自动升级为商业版</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 p-3 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-500 space-y-1">
+                        <div class="font-medium text-gray-600">版本区别</div>
+                        <div class="flex justify-between"><span>社区版</span><span class="text-gray-400">免费，最多 1000 个资产</span></div>
+                        <div class="flex justify-between"><span>商业版</span><span class="text-gray-400">按需购买，支持期限授权或永久授权</span></div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 右侧：授权历史 -->
+            <section class="lg:col-span-2 bg-white rounded-2xl shadow-sm">
+                <div class="p-4 sm:p-6 border-b border-gray-100">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-base font-semibold text-gray-900">授权记录</h2>
+                            <p class="text-xs text-gray-400 mt-1">所有授权激活与吊销记录</p>
+                        </div>
+                        <button id="reloadLicensesBtn" type="button" class="btn btn-secondary btn-sm text-xs">
+                            <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                            刷新
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
+                        <thead class="bg-gray-50 text-left text-gray-500 uppercase text-xs">
+                            <tr>
+                                <th class="px-3 sm:px-4 py-3">#</th>
+                                <th class="px-3 sm:px-4 py-3">授权码</th>
+                                <th class="px-3 sm:px-4 py-3 hidden sm:table-cell">设备码</th>
+                                <th class="px-3 sm:px-4 py-3">激活时间</th>
+                                <th class="px-3 sm:px-4 py-3">状态</th>
+                                <th class="px-3 sm:px-4 py-3 text-right">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="licenseTableBody" class="divide-y divide-gray-100">
+                            {{if .licenses}}
+                                {{range $index, $license := .licenses}}
+                                <tr data-license-id="{{.ID}}" class="hover:bg-gray-50 transition-colors">
+                                    <td class="px-3 sm:px-4 py-3 text-gray-400">{{$index}}</td>
+                                    <td class="px-3 sm:px-4 py-3">
+                                        <code class="px-1.5 py-0.5 bg-gray-100 rounded text-xs text-gray-600">
+                                            {{if .LicenseKey}}{{printf "%.24s" .LicenseKey}}...{{else}}-{{end}}
+                                        </code>
+                                    </td>
+                                    <td class="px-3 sm:px-4 py-3 hidden sm:table-cell">
+                                        <code class="text-xs text-gray-500">{{.DeviceCode}}</code>
+                                    </td>
+                                    <td class="px-3 sm:px-4 py-3 text-gray-500 whitespace-nowrap">
+                                        {{if .ActivatedAt.IsZero}}-{{else}}{{.ActivatedAt.Format "2006-01-02 15:04"}}{{end}}
+                                    </td>
+                                    <td class="px-3 sm:px-4 py-3">
+                                        {{if eq .Status "active"}}
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>有效
+                                        </span>
+                                        {{else if eq .Status "expired"}}
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-gray-400"></span>过期
+                                        </span>
+                                        {{else if eq .Status "revoked"}}
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-600">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>已吊销
+                                        </span>
+                                        {{else}}
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">{{.Status}}</span>
+                                        {{end}}
+                                    </td>
+                                    <td class="px-3 sm:px-4 py-3 text-right">
+                                        {{if eq .Status "active"}}
+                                        <button class="revoke-btn text-xs text-red-500 hover:text-red-700 hover:underline" data-id="{{.ID}}">吊销</button>
+                                        {{else}}
+                                        <span class="text-xs text-gray-300">-</span>
+                                        {{end}}
+                                    </td>
+                                </tr>
+                                {{end}}
+                            {{else}}
+                                <tr>
+                                    <td colspan="6" class="px-4 py-12 text-center">
+                                        <div class="flex flex-col items-center gap-2 text-gray-300">
+                                            <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                                            <span class="text-sm">暂无授权记录</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+    {{template "_scripts" .}}
+    <script>
+    (function() {
+        'use strict';
+
+        const deviceCodeEl = document.getElementById('deviceCode');
+        const copyDeviceBtn = document.getElementById('copyDeviceBtn');
+        const activateForm = document.getElementById('activateForm');
+        const licenseKeyInput = document.getElementById('licenseKeyInput');
+        const activateBtn = document.getElementById('activateBtn');
+        const activateStatus = document.getElementById('activateStatus');
+        const licenseTableBody = document.getElementById('licenseTableBody');
+        const reloadLicensesBtn = document.getElementById('reloadLicensesBtn');
+        const assetCountEl = document.getElementById('assetCount');
+        const assetLimitEl = document.getElementById('assetLimit');
+        const assetProgressBar = document.getElementById('assetProgressBar');
+        const assetProgressText = document.getElementById('assetProgressText');
+
+        function showStatus(type, message) {
+            if (!activateStatus) return;
+            activateStatus.classList.remove('hidden');
+            activateStatus.className = 'text-xs rounded-lg p-2.5';
+            if (type === 'success') {
+                activateStatus.classList.add('bg-green-50', 'text-green-700', 'border', 'border-green-200');
+            } else if (type === 'error') {
+                activateStatus.classList.add('bg-red-50', 'text-red-700', 'border', 'border-red-200');
+            } else {
+                activateStatus.classList.add('bg-blue-50', 'text-blue-700', 'border', 'border-blue-200');
+            }
+            activateStatus.textContent = message;
+        }
+
+        function hideStatus() {
+            if (activateStatus) activateStatus.classList.add('hidden');
+        }
+
+        function updateAssetProgress() {
+            const count = parseInt(assetCountEl?.textContent || '0', 10);
+            const limit = parseInt(assetLimitEl?.textContent || '0', 10);
+            if (limit <= 0) return;
+
+            const pct = Math.min(100, (count / limit) * 100);
+            if (assetProgressBar) {
+                assetProgressBar.style.width = pct + '%';
+                assetProgressBar.classList.remove('bg-green-500', 'bg-yellow-500', 'bg-red-500');
+                if (pct >= 95) assetProgressBar.classList.add('bg-red-500');
+                else if (pct >= 80) assetProgressBar.classList.add('bg-yellow-500');
+                else assetProgressBar.classList.add('bg-green-500');
+            }
+            if (assetProgressText) {
+                const remaining = limit - count;
+                assetProgressText.textContent = pct >= 95
+                    ? '额度不足，仅剩 ' + remaining + ' 个'
+                    : '已使用 ' + pct.toFixed(1) + '%，剩余 ' + remaining + ' 个';
+            }
+        }
+
+        async function copyDeviceCode() {
+            if (!deviceCodeEl) return;
+            const code = deviceCodeEl.textContent.trim();
+            if (!code) return;
+            try {
+                await navigator.clipboard.writeText(code);
+                const orig = copyDeviceBtn.innerHTML;
+                copyDeviceBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> 已复制';
+                copyDeviceBtn.classList.add('text-green-600');
+                setTimeout(() => { copyDeviceBtn.innerHTML = orig; copyDeviceBtn.classList.remove('text-green-600'); }, 2000);
+            } catch (err) {
+                const ta = document.createElement('textarea');
+                ta.value = code;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                copyDeviceBtn.textContent = '已复制';
+                copyDeviceBtn.classList.add('text-green-600');
+                setTimeout(() => { copyDeviceBtn.textContent = '复制'; copyDeviceBtn.classList.remove('text-green-600'); }, 2000);
+            }
+        }
+
+        async function activateLicense(event) {
+            event.preventDefault();
+            const licenseKey = licenseKeyInput?.value.trim();
+            if (!licenseKey) { showStatus('error', '请输入授权码'); return; }
+
+            activateBtn.disabled = true;
+            activateBtn.textContent = '激活中...';
+            showStatus('info', '正在验证授权码...');
+
+            try {
+                const resp = await fetch('/admin/api/license/activate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ license_key: licenseKey })
+                });
+                const data = await resp.json();
+                if (data.code === 0) {
+                    showStatus('success', '授权激活成功！页面即将刷新...');
+                    licenseKeyInput.value = '';
+                    setTimeout(() => window.location.reload(), 1500);
+                } else {
+                    showStatus('error', data.message || '激活失败');
+                }
+            } catch (err) {
+                showStatus('error', '网络错误，请稍后重试');
+            } finally {
+                activateBtn.disabled = false;
+                activateBtn.innerHTML = '<svg class="w-4 h-4 mr-1 -ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> 激活授权';
+            }
+        }
+
+        async function revokeLicense(id) {
+            if (!id) return;
+            const confirmed = await (window.modalConfirm || ((msg) => Promise.resolve(window.confirm(msg))))(
+                '确认吊销该授权？吊销后资产额度将恢复为社区版（1000 个）。',
+                { danger: true, confirmText: '确认吊销' }
+            );
+            if (!confirmed) return;
+            try {
+                const resp = await fetch('/admin/api/license/revoke/' + id, { method: 'POST' });
+                const data = await resp.json();
+                if (data.code === 0) window.location.reload();
+                else showStatus('error', data.message || '吊销失败');
+            } catch (err) {
+                showStatus('error', '网络错误，请稍后重试');
+            }
+        }
+
+        function bindTableEvents() {
+            if (!licenseTableBody) return;
+            licenseTableBody.addEventListener('click', function(e) {
+                const btn = e.target.closest('.revoke-btn');
+                if (btn?.dataset.id) revokeLicense(btn.dataset.id);
+            });
+        }
+
+        function init() {
+            updateAssetProgress();
+            copyDeviceBtn?.addEventListener('click', copyDeviceCode);
+            activateForm?.addEventListener('submit', activateLicense);
+            reloadLicensesBtn?.addEventListener('click', () => window.location.reload());
+            bindTableEvents();
+        }
+
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+        else init();
+    })();
+    </script>
+</body>
+</html>
+{{end}}

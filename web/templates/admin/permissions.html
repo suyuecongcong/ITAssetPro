@@ -1,0 +1,290 @@
+{{define "admin_permissions.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="admin-permissions" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <section class="bg-white rounded-2xl shadow-sm p-6">
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <p class="text-xs uppercase text-indigo-500">配置中心</p>
+                    <h1 class="text-2xl font-bold text-gray-900 mt-2">权限设置</h1>
+                    <p class="text-sm text-gray-500 mt-2">集中配置资产操作权限与仪表盘模块可见权限。</p>
+                </div>
+                <a href="/admin" class="btn btn-secondary btn-sm">返回</a>
+            </div>
+        </section>
+
+        <section class="bg-white rounded-2xl shadow-sm p-6 space-y-6">
+            <div class="flex items-center justify-between gap-4">
+                <h2 class="text-lg font-semibold text-gray-900">访问控制</h2>
+                <div class="flex gap-2">
+                    <button type="button" id="permissionsReload" class="btn btn-secondary btn-sm">刷新</button>
+                    <button type="button" id="permissionsSave" class="btn btn-primary btn-sm">保存</button>
+                </div>
+            </div>
+
+            <div id="permissionsStatus" class="alert hidden"></div>
+
+            <div class="space-y-6">
+                <div class="flex items-center justify-between gap-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="min-w-0">
+                        <div class="font-medium text-gray-900">未登录可查看资产详情</div>
+                        <div class="text-sm text-gray-500 mt-1">关闭后，访客访问 /assets/:id 将跳转到登录页。</div>
+                    </div>
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="permissionsGuestView" class="form-checkbox h-5 w-5 text-blue-600 rounded">
+                        <span class="text-sm text-gray-700">启用</span>
+                    </label>
+                </div>
+
+                <div class="flex items-center justify-between gap-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="min-w-0">
+                        <div class="font-medium text-gray-900">仪表盘点击跳转范围</div>
+                        <div class="text-sm text-gray-500 mt-1">控制谁可以从仪表盘图表点击跳转到资产列表。</div>
+                    </div>
+                    <select id="permissionsRedirectScope" class="form-select w-60">
+                        <option value="admins" data-role-prefix="仅" data-role-label="admin" data-role-labels="purchase,asset_admin,it_engineer,scoped_it_engineer,finance">仅管理员/采购/资产管理员/二级部门IT工程师/IT工程师/财务</option>
+                        <option value="all">所有登录用户</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center justify-between gap-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="min-w-0">
+                        <div class="font-medium text-gray-900">可选择用户范围</div>
+                        <div class="text-sm text-gray-500 mt-1">控制发起转移/分配/维修等时可选择的用户范围。</div>
+                    </div>
+                    <select id="permissionsAssignableUserScope" class="form-select w-60">
+                        <option value="department">仅同部门</option>
+                        <option value="all">全公司</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center justify-between gap-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="min-w-0">
+                        <div class="font-medium text-gray-900">登录闲置自动退出</div>
+                        <div class="text-sm text-gray-500 mt-1">登录后无任何操作达到指定分钟数自动退出；填 0 表示不启用。</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="permissionsIdleTimeout" class="form-input w-28" min="0" step="1" placeholder="0">
+                        <span class="text-sm text-gray-500">分钟</span>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">分配权限（含批量分配）</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置一个或多个角色允许分配资产。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="assign">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="scoped_it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="scoped_it_engineer">二级部门IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">导出权限</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置一个或多个角色允许导出资产数据。</div>
+                            <div class="text-xs text-gray-400 mt-1">提示：二级部门IT工程师仅可导出本部门资产。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="export">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="scoped_it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="scoped_it_engineer">二级部门IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">导入权限</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置一个或多个角色允许导入资产数据。</div>
+                            <div class="text-xs text-gray-400 mt-1">提示：二级部门IT工程师仅可导入本部门资产。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="import">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="scoped_it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="scoped_it_engineer">二级部门IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">编辑权限</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置一个或多个角色允许编辑资产。</div>
+                            <div class="text-xs text-gray-400 mt-1">提示：二级部门IT工程师仅可编辑本部门资产。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="asset-edit">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="scoped_it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="scoped_it_engineer">二级部门IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">删除权限</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置一个或多个角色允许删除资产。</div>
+                            <div class="text-xs text-gray-400 mt-1">提示：二级部门IT工程师仅可删除本部门资产。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="asset-delete">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="scoped_it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="scoped_it_engineer">二级部门IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">仪表盘：资产价值曲线</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置谁可以查看资产价值曲线。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="dashboard-finance-trend">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="scoped_it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="scoped_it_engineer">二级部门IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">仪表盘：部门费用统计</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置谁可以查看部门费用统计。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="dashboard-department-cost">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="scoped_it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="scoped_it_engineer">二级部门IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">仪表盘：设备记录</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置谁可以查看设备记录。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="dashboard-record">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="scoped_it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="scoped_it_engineer">二级部门IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">供应商管理</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置哪些角色可以新增供应商信息。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="supplier-manage">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">打印功能</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置哪些角色可以访问打印管理（含验收转固、出库单、资产变更表）。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="print">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">维修/扩容处理</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置哪些角色可以受理维修和扩容申请。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="repair-handle">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+                <div class="space-y-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-900">资产归还审批</div>
+                            <div class="text-sm text-gray-500 mt-1">可配置哪些角色可以审批资产归还和确认归还流程。</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3" data-permission-role="return-approve">
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="admin" class="form-checkbox h-4 w-4"> <span data-role-label="admin">管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="purchase" class="form-checkbox h-4 w-4"> <span data-role-label="purchase">采购</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="asset_admin" class="form-checkbox h-4 w-4"> <span data-role-label="asset_admin">资产管理员</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="it_engineer" class="form-checkbox h-4 w-4"> <span data-role-label="it_engineer">IT工程师</span></label>
+                        <label class="inline-flex items-center gap-2 text-sm text-gray-800"><input type="checkbox" value="finance" class="form-checkbox h-4 w-4"> <span data-role-label="finance">财务</span></label>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

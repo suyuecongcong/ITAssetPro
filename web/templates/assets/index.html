@@ -1,0 +1,1191 @@
+{{define "assets_index.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+    <style>
+        /* 表格上方滑动条 */
+        .table-scroll-top {
+            height: 10px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .table-scroll-top::-webkit-scrollbar {
+            height: 8px;
+        }
+        .table-scroll-top::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .table-scroll-top::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        .table-scroll-top::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        .table-scroll-sync {
+            height: 1px;
+        }
+        .asset-filter-th {
+            vertical-align: top;
+        }
+        .asset-filter-label {
+            display: block;
+            margin-bottom: 0.35rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #4b5563;
+            text-transform: uppercase;
+        }
+        .asset-filter-control {
+            width: 100%;
+            min-width: 5.5rem;
+            border: 1px solid #dbe3ef;
+            border-radius: 0.375rem;
+            background: #fff;
+            padding: 0.25rem 0.45rem;
+            font-size: 0.75rem;
+            font-weight: 400;
+            color: #374151;
+            text-transform: none;
+        }
+        .asset-filter-control:focus {
+            outline: none;
+            border-color: #60a5fa;
+            box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="assets-list" data-role="{{.role}}" data-roles="{{.roles_csv}}" data-user-id="{{.user.ID}}" data-can-edit-asset="{{.can_edit_asset}}" data-can-delete-asset="{{.can_delete_asset}}" data-can-assign="{{.can_assign}}" data-can-export="{{.can_export}}" data-can-import="{{.can_import}}" data-can-view-asset-anomalies="{{.can_view_asset_anomalies}}">
+    {{template "_nav" .}}
+    <main id="assetListPage" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
+            <div class="flex flex-wrap items-center gap-3">
+                <h1 class="text-2xl font-bold text-gray-800">{{.page_title}}</h1>
+                <div class="inline-flex items-center rounded-lg bg-gray-100 p-1 text-sm">
+                    <a href="/assets" class="px-3 py-1 rounded-md bg-white text-gray-900 shadow-sm">IT设备</a>
+                    <a href="/general-assets" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-700">通用资产</a>
+                    <a href="/admin-assets" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-700">行政资产</a>
+                    <a href="/intangible-assets" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-700">无形资产</a>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button id="assignSelectedBtn" class="group relative overflow-hidden bg-gradient-to-r from-indigo-500 to-indigo-600 text-white rounded-lg hover:from-indigo-600 hover:to-indigo-700 transition-all duration-200 shadow-sm hover:shadow-md transform hover:-translate-y-0.5 px-4 py-2 text-sm sm:text-base">
+                    <div class="relative z-10 flex items-center gap-2">
+                        <svg class="w-4 h-4 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                        </svg>
+                        <span>分配资产</span>
+                    </div>
+                    <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+                </button>
+                <button id="btnExportTemplate" class="group relative overflow-hidden bg-gradient-to-r from-emerald-50 to-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg hover:from-emerald-100 hover:to-emerald-200 transition-all duration-200 shadow-sm hover:shadow-md transform hover:-translate-y-0.5 px-4 py-2 text-sm sm:text-base">
+                    <div class="relative z-10 flex items-center gap-2">
+                        <svg class="w-4 h-4 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        <span>导出模板</span>
+                    </div>
+                    <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-5 transition-opacity duration-200"></div>
+                </button>
+                <button id="btnExportData" class="group relative overflow-hidden bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-sm hover:shadow-md transform hover:-translate-y-0.5 px-4 py-2 text-sm sm:text-base">
+                    <div class="relative z-10 flex items-center gap-2">
+                        <svg class="w-4 h-4 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        <span>导出数据</span>
+                    </div>
+                    <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+                </button>
+                <button id="btnImport" class="group relative overflow-hidden bg-gradient-to-r from-purple-50 to-purple-100 text-purple-700 border border-purple-200 rounded-lg hover:from-purple-100 hover:to-purple-200 transition-all duration-200 shadow-sm hover:shadow-md transform hover:-translate-y-0.5 px-4 py-2 text-sm sm:text-base">
+                    <div class="relative z-10 flex items-center gap-2">
+                        <svg class="w-4 h-4 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                        <span>导入数据</span>
+                    </div>
+                    <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-5 transition-opacity duration-200"></div>
+                </button>
+                <input id="assetImportInput" type="file" accept=".xlsx" class="hidden">
+            </div>
+        </div>
+        <section id="importResultPanel" class="bg-white rounded-xl shadow-sm p-4 mb-6 hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div id="importAlert" class="px-4 py-2 rounded-lg text-sm bg-blue-50 text-blue-700">等待导入结果...</div>
+                <button id="btnDownloadImportErrors" class="btn btn-secondary hidden">下载错误数据</button>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-4 text-sm text-gray-600">
+                <span>成功 <span id="importSuccessCount" class="text-emerald-600 font-semibold">0</span> 条</span>
+                <span>失败 <span id="importFailCount" class="text-red-600 font-semibold">0</span> 条</span>
+            </div>
+            <div class="mt-4 overflow-x-auto">
+                <table class="min-w-full text-xs" style="min-width: 1200px;">
+                    <thead class="bg-gray-50 text-gray-500 uppercase">
+                        <tr>
+                            <th class="px-3 py-2 text-left">资产编号</th>
+                            <th class="px-3 py-2 text-left">型号</th>
+                            <th class="px-3 py-2 text-left">类别</th>
+                            <th class="px-3 py-2 text-left">序列号</th>
+                            <th class="px-3 py-2 text-left">品牌</th>
+                            <th class="px-3 py-2 text-left">状态</th>
+                            <th class="px-3 py-2 text-left">资产归属</th>
+                            <th class="px-3 py-2 text-left">责任人</th>
+                            <th class="px-3 py-2 text-left">领用部门</th>
+                            <th class="px-3 py-2 text-left">存放位置</th>
+                            <th class="px-3 py-2 text-left">CPU</th>
+                            <th class="px-3 py-2 text-left">内存</th>
+                            <th class="px-3 py-2 text-left">存储</th>
+                            <th class="px-3 py-2 text-left">显卡</th>
+                            <th class="px-3 py-2 text-left">合同编号</th>
+                            <th class="px-3 py-2 text-left">供应商</th>
+                            <th class="px-3 py-2 text-left">保修年限</th>
+                            <th class="px-3 py-2 text-left">保修到期</th>
+                            <th class="px-3 py-2 text-left">采购申请单</th>
+                            <th class="px-3 py-2 text-left">财务资产编号</th>
+                            <th class="px-3 py-2 text-left">原值</th>
+                            <th class="px-3 py-2 text-left">净值</th>
+                            <th class="px-3 py-2 text-left">发票号</th>
+                            <th class="px-3 py-2 text-left">行</th>
+                            <th class="px-3 py-2 text-left">字段</th>
+                            <th class="px-3 py-2 text-left">错误信息</th>
+                        </tr>
+                    </thead>
+                    <tbody id="importErrorTableBody" class="bg-white divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </section>
+        <div class="bg-white rounded-xl shadow-sm p-4 mb-6">
+            <div class="flex flex-col lg:flex-row gap-4 items-center">
+                <input id="filterKeyword" type="text" placeholder="搜索任意字段（部门/采购单/资产编号/SN等）" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 w-full lg:w-96">
+                {{if .can_view_asset_anomalies}}
+                <label class="inline-flex items-center gap-3 px-4 py-2 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-800 w-full lg:w-auto justify-center">
+                    <input id="filterAnomalyOnly" type="checkbox" class="h-4 w-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500">
+                    <span>仅看异常资产</span>
+                </label>
+                {{end}}
+                <button id="filterReset" type="button" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 w-full lg:w-auto">清空筛选</button>
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 w-full">
+                    <button id="create-repair-btn" class="group relative overflow-hidden bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 px-2 py-1.5">
+                        <span class="text-sm font-medium">维修</span>
+                        <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+                    </button>
+                    
+                    <button id="create-new-purchase-btn" class="group relative overflow-hidden bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-lg hover:from-emerald-600 hover:to-emerald-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 px-2 py-1.5">
+                        <span class="text-sm font-medium">新购</span>
+                        <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+                    </button>
+                    
+                    <button id="create-return-btn" class="group relative overflow-hidden bg-gradient-to-r from-amber-500 to-amber-600 text-white rounded-lg hover:from-amber-600 hover:to-amber-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 px-2 py-1.5">
+                        <span class="text-sm font-medium">归还</span>
+                        <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+                    </button>
+                    
+                    <button id="create-scrap-btn" class="group relative overflow-hidden bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg hover:from-red-600 hover:to-red-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 px-2 py-1.5">
+                        <span class="text-sm font-medium">处置</span>
+                        <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+                    </button>
+                    
+                    <button id="create-transfer-btn" class="group relative overflow-hidden bg-gradient-to-r from-cyan-500 to-cyan-600 text-white rounded-lg hover:from-cyan-600 hover:to-cyan-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 px-2 py-1.5">
+                        <span class="text-sm font-medium">转移</span>
+                        <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <section id="pendingReturnSection" class="bg-white rounded-xl shadow-sm p-4 mb-6 hidden">
+            <div id="pendingReturnCard" class="flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-semibold text-gray-800">待归还确认</h2>
+                        <p class="text-sm text-gray-500">管理员可在此快速处理待归还资产</p>
+                    </div>
+                </div>
+                <ul id="pendingReturnList" class="divide-y divide-gray-200"></ul>
+                <div id="pendingReturnEmpty" class="text-sm text-gray-500 py-3 hidden">暂无待处理归还请求</div>
+            </div>
+        </section>
+
+        <div class="bg-white rounded-xl shadow-sm">
+            <!-- 表格上方滑动条 -->
+            <div class="table-responsive" id="tableScrollTop" style="height: 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                <div style="min-width: 1800px; height: 1px;"></div>
+            </div>
+            <style>
+                #tableScrollTop::-webkit-scrollbar {
+                    height: 16px !important;
+                    display: block !important;
+                }
+                #tableScrollTop::-webkit-scrollbar-track {
+                    background: #e2e8f0 !important;
+                    display: block !important;
+                }
+                #tableScrollTop::-webkit-scrollbar-thumb {
+                    background: #94a3b8 !important;
+                    border-radius: 8px !important;
+                    min-height: 16px !important;
+                    display: block !important;
+                }
+                #tableScrollTop::-webkit-scrollbar-thumb:hover {
+                    background: #64748b !important;
+                }
+            </style>
+            <div class="table-responsive" id="tableScrollBottom">
+                <table class="divide-y divide-gray-200 text-sm whitespace-nowrap min-w-full" style="min-width: 1200px;">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase align-top">
+                            <label class="inline-flex items-center gap-2">
+                                <input id="assetSelectAll" type="checkbox" class="h-4 w-4">
+                                <span>选择</span>
+                            </label>
+                        </th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">资产编号</span><input data-asset-filter="asset_no" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">型号</span><input data-asset-filter="model" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">类别</span><input data-asset-filter="category_keyword" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">序列号</span><input data-asset-filter="sn" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">品牌</span><input data-asset-filter="brand" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th">
+                            <span class="asset-filter-label">状态</span>
+                            <select data-asset-filter="status" class="asset-filter-control">
+                                <option value="">全部</option>
+                                <option value="pending_accept">待接受</option>
+                                <option value="pending_return">待归还确认</option>
+                                <option value="idle">闲置</option>
+                                <option value="in_use">在用</option>
+                                <option value="maintenance">维修中</option>
+                                <option value="scrapped">已报废</option>
+                                <option value="disposed">已处置</option>
+                            </select>
+                        </th>
+                        {{if .can_view_asset_anomalies}}
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">异常</span><span class="text-xs text-amber-700">责任人离职 / 区域归属异常</span></th>
+                        {{end}}
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">责任人</span><input data-asset-filter="responsible" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">领用部门</span><input data-asset-filter="department" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">存放位置</span><input data-asset-filter="location" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th">
+                            <span class="asset-filter-label">资产归属</span>
+                            <select data-asset-filter="ownership" class="asset-filter-control">
+                                <option value="">全部</option>
+                                <option value="public">公共资产</option>
+                                <option value="personal">个人资产</option>
+                            </select>
+                        </th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">CPU</span><input data-asset-filter="cpu" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">内存</span><input data-asset-filter="memory" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">存储</span><input data-asset-filter="storage" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">显卡</span><input data-asset-filter="gpu" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">合同编号</span><input data-asset-filter="contract_no" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">供应商</span><input data-asset-filter="supplier" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">保修年限</span><input data-asset-filter="warranty_years" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">保修到期</span><input data-asset-filter="warranty_end_date" type="date" class="asset-filter-control"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">采购申请单</span><input data-asset-filter="purchase_request_no" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">财务资产编号</span><input data-asset-filter="finance_asset_no" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">原值</span><input data-asset-filter="original_value" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">净值</span><input data-asset-filter="net_value" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">发票号</span><input data-asset-filter="invoice_no" type="text" class="asset-filter-control" placeholder="筛选"></th>
+                        <th class="px-3 py-2 text-left asset-filter-th"><span class="asset-filter-label">入库时间</span><input data-asset-filter="inbound_date" type="date" class="asset-filter-control"></th>
+                    </tr>
+                </thead>
+                <tbody id="assetTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                </table>
+            </div>
+            <div class="px-3 py-2 border-t border-gray-200 flex flex-wrap gap-4 justify-between items-center text-sm text-gray-600">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span>共 <span id="assetTotal">0</span> 条记录</span>
+                    <label class="flex items-center gap-2">每页
+                        <select id="pageSizeSelect" class="border border-gray-300 rounded px-2 py-1">
+                            <option value="50" selected>50</option>
+                            <option value="200">200</option>
+                            <option value="500">500</option>
+                        </select>
+                    </label>
+                    <span>共 <span id="totalPages">1</span> 页</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="prevPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">上一页</button>
+                    <span>第 <span id="currentPage">1</span> / <span id="totalPagesDisplay">1</span> 页</span>
+                    <button id="nextPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">下一页</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span>跳至</span>
+                    <input id="gotoPageInput" type="number" min="1" class="w-20 px-2 py-1 border border-gray-300 rounded" placeholder="页码">
+                    <button id="gotoPageBtn" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50">跳转</button>
+                </div>
+            </div>
+        </div>
+    </main>
+    <template id="tpl-pending-return-item">
+        <li class="py-3 flex items-center justify-between gap-4">
+            <div>
+                <p class="text-sm font-semibold text-gray-800" data-field="title">-</p>
+                <p class="text-xs text-gray-500" data-field="meta">-</p>
+                <p class="text-xs text-gray-500" data-field="remark">-</p>
+            </div>
+            <button data-return-quick="" class="px-3 py-1 text-sm rounded-lg border border-red-200 text-red-600 hover:bg-red-50">确认归还</button>
+        </li>
+    </template>
+
+    <template id="tpl-purchase-asset-row">
+        <tr class="border-t border-gray-100">
+            <td class="px-4 py-2">[[name]]</td>
+            <td class="px-4 py-2">[[category]]</td>
+            <td class="px-4 py-2 text-center">[[quantity]]</td>
+            <td class="px-4 py-2 text-right">[[price]]</td>
+        </tr>
+    </template>
+
+    <template id="repairDetailTemplate">
+        <div class="space-y-3 text-sm text-gray-700">
+            <div class="flex items-center gap-2">
+                <span class="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800" data-field="status"></span>
+                <span class="text-gray-500 text-xs">申请人：<span data-field="applicant"></span></span>
+                <span class="text-gray-500 text-xs">处理人：<span data-field="handler"></span></span>
+            </div>
+            <div class="text-sm text-gray-800">资产：<span data-field="asset"></span></div>
+            <div class="text-sm text-gray-700 whitespace-pre-wrap">描述：<span data-field="desc"></span></div>
+            <div class="text-xs text-gray-500 hidden" data-field="handled-wrap">处理时间：<span data-field="handledAt"></span></div>
+            <div class="text-sm text-red-600 hidden" data-field="reject-wrap"></div>
+            <div class="text-sm text-gray-700 hidden" data-field="result-wrap"></div>
+        </div>
+    </template>
+
+    <template id="tpl-import-error-item">
+        <li class="text-sm text-red-600">[[row]] [[field]]：[[message]]</li>
+    </template>
+
+    <template id="tpl-import-error-row">
+        <tr>
+            [[rowCells]]
+            <td class="px-3 py-2 text-sm text-gray-900">[[row]]</td>
+            <td class="px-3 py-2 text-sm text-gray-900">[[field]]</td>
+            <td class="px-3 py-2 text-xs text-red-600">[[message]]</td>
+        </tr>
+    </template>
+
+    <template id="tpl-import-error-empty">
+        <tr>
+            <td colspan="[[colspan]]" class="px-4 py-4 text-center text-gray-400">暂无错误记录</td>
+        </tr>
+    </template>
+
+    <script type="text/x-template" id="tpl-import-conflict-row">
+        <tr class="align-top">
+            <td class="px-3 py-3">
+                <input type="checkbox" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" data-import-conflict-row="[[row]]">
+            </td>
+            <td class="px-3 py-3 text-gray-700">[[row]]</td>
+            <td class="px-3 py-3">
+                <div class="font-medium text-gray-900 break-words">[[assetNo]]</div>
+                <div class="mt-1 text-gray-500 break-words">[[assetName]]</div>
+            </td>
+            <td class="px-3 py-3">
+                <div class="space-y-1.5">[[changes]]</div>
+            </td>
+        </tr>
+    </script>
+
+    <template id="assetRowTemplate">
+        <tr class="hover:bg-gray-50" data-asset-id="" data-asset-label="">
+            <td class="px-4 py-4 whitespace-nowrap text-sm">
+                <input type="checkbox" class="h-4 w-4 asset-row-check" data-asset-id="">
+            </td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm font-medium"><a href="#" class="text-blue-600 hover:text-blue-800 hover:underline" data-field="asset_no"></a></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-900" data-field="model"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="category"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="sn"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="brand"></td>
+            <td class="px-3 py-2 whitespace-nowrap" data-field="status"></td>
+            {{if .can_view_asset_anomalies}}
+            <td class="px-3 py-2 text-sm" data-field="anomaly"></td>
+            {{end}}
+            <td class="px-3 py-2 whitespace-nowrap text-sm" data-field="responsible"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm" data-field="department"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm" data-field="location"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="ownership"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="cpu"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="memory"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="storage"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="gpu"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="contract_no"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="supplier"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="warranty_years"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="warranty_display"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="purchase_request_no"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="finance_asset_no"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="original_value"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="net_value"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="invoice_no"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="inbound_date"></td>
+        </tr>
+    </template>
+
+    <template id="exportFieldRowTemplate">
+        <div class="px-4 py-2 flex items-center justify-between gap-3" draggable="true" data-export-field-row="" data-export-field-index="0">
+            <label class="flex items-center gap-3 min-w-0">
+                <input type="checkbox" class="h-4 w-4" data-export-field-check="">
+                <span class="text-sm text-gray-800 truncate" data-field="label"></span>
+            </label>
+            <span class="text-xs text-gray-400 shrink-0">拖动</span>
+        </div>
+    </template>
+
+    <template id="repairRowTemplate">
+        <tr class="hover:bg-gray-50">
+            <td class="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900">[[assetNo]]</td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-900">[[assetName]]</td>
+            <td class="px-3 py-2 whitespace-nowrap">
+                <span class="px-2 py-1 text-xs rounded-full [[categoryClass]]">[[categoryName]]</span>
+            </td>
+            <td class="px-3 py-2 text-sm text-gray-500 max-w-xs truncate">[[faultDescription]]</td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500">[[applicant]]</td>
+            <td class="px-3 py-2 whitespace-nowrap">
+                <span class="px-2 py-1 text-xs rounded-full [[statusClass]]">[[statusName]]</span>
+                <div class="text-xs text-gray-500 mt-1">[[latest]]</div>
+            </td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500">[[handler]]</td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm">
+                <div class="flex flex-col gap-1 items-start">
+                    <button data-action="detail" data-id="[[id]]" class="text-blue-600 hover:text-blue-800">查看详情</button>
+                    [[actions]]
+                </div>
+            </td>
+        </tr>
+    </template>
+
+    <script type="text/x-template" id="tpl-repair-action-pending">
+        <div class="flex gap-2">
+            <button data-action="accept" data-id="[[id]]" class="text-green-600 hover:text-green-800">接受</button>
+            <button data-action="reject" data-id="[[id]]" class="text-red-600 hover:text-red-800">拒绝</button>
+        </div>
+    </script>
+
+    <script type="text/x-template" id="tpl-repair-action-accepted">
+        <button data-action="complete" data-id="[[id]]" class="text-blue-600 hover:text-blue-800">[[label]]</button>
+    </script>
+
+    <template id="pendingReturnRowTemplate">
+        <tr class="hover:bg-gray-50">
+            <td class="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900">[[assetNo]]</td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-900">[[assetName]]</td>
+            <td class="px-3 py-2 whitespace-nowrap">
+                <span class="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">资产归还</span>
+            </td>
+            <td class="px-3 py-2 text-sm text-gray-500 max-w-xs truncate">[[remark]]</td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500">[[requester]]</td>
+            <td class="px-3 py-2 whitespace-nowrap">
+                <span class="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800">待处理</span>
+                <div class="text-xs text-gray-500 mt-1">[[requestedAt]]</div>
+            </td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500">-</td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm">
+                <div class="flex flex-col gap-1 items-start">
+                    <a href="[[assetLink]]" class="text-blue-600 hover:text-blue-800">查看资产</a>
+                    <button data-action="confirm-return" data-id="[[id]]" class="text-red-600 hover:text-red-800">确认归还</button>
+                </div>
+            </td>
+        </tr>
+    </template>
+
+    <div id="importModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">导入资产数据</h3>
+                    <p class="modal-subtitle">仅支持使用「资产信息模板」导出的 .xlsx 文件。</p>
+                </div>
+                <button id="importModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-3">
+                    <div class="text-sm text-gray-600 space-y-2">
+                        <div>1. 表头需与模板完全一致。</div>
+                        <div>2. 责任人、部门如填写需已在系统中存在。</div>
+                        <div>3. 系统将自动校验格式并提示错误明细。</div>
+                    </div>
+                    <div id="importModalStatus" class="alert hidden"></div>
+                    <div id="importHeaderPreview" class="hidden">
+                        <div class="text-sm text-gray-600">上传表头预览（错误列标红）</div>
+                        <div id="importHeaderCells" class="mt-2 flex flex-wrap gap-2"></div>
+                    </div>
+                    <div id="importConflictPanel" class="hidden">
+                        <div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-sm font-semibold text-amber-800">检测到资产变更</div>
+                                    <div class="text-xs text-amber-700 mt-1">变更数据仅在确认后写入。</div>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <label class="flex items-center gap-2 text-xs text-amber-800">
+                                        <input id="importConflictSelectAll" type="checkbox" class="h-4 w-4">
+                                        全选
+                                    </label>
+                                    <button id="importConflictNewOnly" type="button" class="btn btn-secondary">仅导入新增</button>
+                                    <button id="importConflictConfirm" type="button" class="btn btn-primary">导入新增及已选变更</button>
+                                </div>
+                            </div>
+                            <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-700">
+                                <span>新增 <strong id="importPreviewNewCount" class="text-emerald-700">0</strong></span>
+                                <span>变更 <strong id="importPreviewChangeCount" class="text-amber-700">0</strong></span>
+                                <span>无变化 <strong id="importPreviewUnchangedCount">0</strong></span>
+                                <span>错误 <strong id="importPreviewFailCount" class="text-red-700">0</strong></span>
+                            </div>
+                            <div class="mt-3">
+                                <div class="text-xs text-amber-800 mb-2">变更明细</div>
+                                <div class="max-h-72 overflow-auto rounded-lg border border-amber-200 bg-white">
+                                    <table class="min-w-full text-xs">
+                                        <thead class="bg-amber-100 text-amber-900">
+                                            <tr>
+                                                <th class="px-3 py-2 text-left w-12">选择</th>
+                                                <th class="px-3 py-2 text-left w-16">行号</th>
+                                                <th class="px-3 py-2 text-left w-40">资产</th>
+                                                <th class="px-3 py-2 text-left min-w-72">变更内容</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="importConflictTableBody" class="divide-y divide-amber-100"></tbody>
+                                    </table>
+                                </div>
+                                <div id="importConflictHint" class="text-xs text-amber-700 mt-2 hidden"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="importModalResult" class="hidden">
+                        <div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                            <div class="flex items-center justify-between text-sm font-medium text-gray-700 mb-3">
+                                <span>导入结果</span>
+                                <span><span id="importModalResultSuccess" class="text-emerald-600 font-semibold">0</span> 成功 / <span id="importModalResultFail" class="text-red-600 font-semibold">0</span> 失败</span>
+                            </div>
+                            <ul id="importModalResultList" class="space-y-2 text-sm text-gray-600" style="max-height: 240px; overflow-y: auto;">
+                                <li class="text-gray-400">暂无结果</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="importModalCancel" class="btn btn-secondary">取消</button>
+                <button id="importModalSelect" class="btn btn-primary">选择Excel文件</button>
+                <button id="importModalDownload" class="btn btn-secondary hidden">下载错误数据</button>
+                <button id="importModalConfirm" class="btn btn-success hidden">完成</button>
+            </div>
+        </div>
+    </div>
+    <div id="assignModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">分配资产</h3>
+                    <p class="modal-subtitle">请选择领用人、部门及存放位置</p>
+                </div>
+                <button id="assignModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-3">
+                    <div>
+                        <label class="form-label">当前资产</label>
+                        <p id="assignAssetSummary" class="text-sm font-medium text-gray-900">-</p>
+                    </div>
+                    <div>
+                        <label class="form-label">领用人</label>
+                        <div class="space-y-4">
+                            <!-- 搜索区域 -->
+                            <div>
+                                <div class="relative">
+                                    <input id="assignUserSearch" type="text" placeholder="搜索姓名/账号" class="form-input pl-10" />
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                        <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                        </svg>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- 用户列表区域 -->
+                            <div>
+                                <div id="assignUserList" class="border border-gray-200 rounded-xl bg-white shadow-sm max-h-64 overflow-y-auto">
+                                    <div class="p-4 text-sm text-gray-500 text-center">
+                                        <svg class="mx-auto h-8 w-8 text-gray-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                                        </svg>
+                                        <div>请输入关键词搜索用户</div>
+                                        <div class="text-xs text-gray-400 mt-1">支持姓名、账号搜索</div>
+                                    </div>
+                                </div>
+                                <input type="hidden" id="assignUserSelect" />
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">部门</label>
+                        <select id="assignDeptSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">资产归属</label>
+                        <select id="assignOwnershipSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                            <option value="public">公共资产</option>
+                            <option value="personal">个人资产</option>
+                        </select>
+                        <p class="text-xs text-gray-500 mt-1">公共资产也需指定责任人</p>
+                    </div>
+                    <div>
+                        <label class="form-label">存放位置</label>
+                        <select id="assignLocationInput" class="form-select">
+                            <option value="">请选择存放位置</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">备注（可选）</label>
+                        <textarea id="assignRemarkInput" rows="3" class="form-textarea" placeholder="补充说明"></textarea>
+                    </div>
+                    <div id="assignModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="assignModalCancel" class="btn btn-secondary">取消</button>
+                <button id="assignModalSubmit" class="btn btn-primary disabled:opacity-50">确认分配</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="repairDetailModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="repairDetailTitle" class="modal-title">维修/扩容详情</h3>
+                </div>
+                <button id="repairDetailClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div id="repairDetailContent" class="text-sm text-gray-700">加载中...</div>
+            </div>
+            <div class="modal-footer">
+                <button id="repairDetailCloseBtn" class="btn btn-primary">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="returnModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="returnModalTitle" class="modal-title">申请归还</h3>
+                    <p id="returnModalSubtitle" class="modal-subtitle">提交归还申请，由管理员审核。</p>
+                </div>
+                <button id="returnModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-3">
+                    <div>
+                        <label class="form-label">当前资产</label>
+                        <p id="returnModalAssetSummary" class="text-sm font-medium text-gray-900">-</p>
+                    </div>
+                    <div>
+                        <label class="form-label">备注（可选）</label>
+                        <textarea id="returnModalRemark" rows="3" class="form-textarea" placeholder="请输入归还说明"></textarea>
+                    </div>
+                    <div id="returnModalLocationSection" class="hidden">
+                        <label class="form-label">归库后存放位置</label>
+                        <input id="returnModalLocation" type="text" class="form-input" placeholder="例如：总部-仓库A-货架3" />
+                    </div>
+                    <div id="returnModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="returnModalCancel" class="btn btn-secondary">取消</button>
+                <button id="returnModalSubmit" class="btn btn-success disabled:opacity-50">提交</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="editAssetModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg max-h-[85vh]">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">编辑资产</h3>
+                    <p id="editAssetSubtitle" class="modal-subtitle">补充/修正资产信息（空字段可后续补全）。</p>
+                </div>
+                <button id="editAssetModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-4">
+                    <div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                        <div class="text-xs text-gray-500">当前资产</div>
+                        <div id="editAssetSummary" class="text-sm font-semibold text-gray-900 mt-1">-</div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="form-label">资产编码</label>
+                            <input id="editAssetAssetNo" type="text" class="form-input" placeholder="例如：TY-NB-403300010001" />
+                        </div>
+                        <div>
+                            <label class="form-label">类别</label>
+                            <select id="editAssetCategory" class="form-select">
+                                <option value="">请选择</option>
+                                {{range .categories}}
+                                <option value="{{.Value}}">{{.Label}}</option>
+                                {{end}}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">状态</label>
+                            <select id="editAssetStatus" class="form-select">
+                                <option value="">请选择</option>
+                                <option value="idle">闲置</option>
+                                <option value="in_use">在用</option>
+                                <option value="maintenance">维修中</option>
+                                <option value="scrapped">已报废</option>
+                                <option value="pending_accept">待接受</option>
+                                <option value="pending_return">待归还确认</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">型号</label>
+                            <input id="editAssetModel" type="text" class="form-input" placeholder="例如：ThinkPad X13" />
+                        </div>
+                        <div>
+                            <label class="form-label">品牌</label>
+                            <input id="editAssetBrand" type="text" class="form-input" placeholder="例如：Lenovo" />
+                        </div>
+                        <div>
+                            <label class="form-label">序列号</label>
+                            <input id="editAssetSN" type="text" class="form-input" placeholder="例如：SN123456" />
+                        </div>
+                        <div>
+                            <label class="form-label" for="editAssetLocation">存放位置</label>
+                            <select id="editAssetLocation" class="form-select">
+                                <option value="">请选择</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">资产归属</label>
+                            <select id="editAssetOwnership" class="form-select">
+                                <option value="">请选择</option>
+                                <option value="public">公共资产</option>
+                                <option value="personal">个人资产</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">责任人</label>
+                            <input id="editAssetResponsibleUserInput" type="text" class="form-input" list="editAssetResponsibleUserCandidates" placeholder="输入姓名/账号后选择候选" autocomplete="off" />
+                            <datalist id="editAssetResponsibleUserCandidates"></datalist>
+                            <input id="editAssetResponsibleUser" type="hidden" />
+                        </div>
+                        <div>
+                            <label class="form-label">领用部门</label>
+                            <select id="editAssetResponsibleDepartment" class="form-select">
+                                <option value="">请选择</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-gray-200 bg-white p-4">
+                        <div class="text-sm font-semibold text-gray-800 mb-3">配置信息（可选）</div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="form-label">CPU</label>
+                                <input id="editAssetCPU" type="text" class="form-input" placeholder="例如：Intel i5-1240P" />
+                            </div>
+                            <div>
+                                <label class="form-label">内存</label>
+                                <input id="editAssetMemory" type="text" class="form-input" placeholder="例如：16GB" />
+                            </div>
+                            <div>
+                                <label class="form-label">存储</label>
+                                <input id="editAssetStorage" type="text" class="form-input" placeholder="例如：512GB SSD" />
+                            </div>
+                            <div>
+                                <label class="form-label">显卡</label>
+                                <input id="editAssetGPU" type="text" class="form-input" placeholder="例如：RTX 4050" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-gray-200 bg-white p-4">
+                        <div class="text-sm font-semibold text-gray-800 mb-3">采购/财务信息（可选）</div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="form-label">合同编号</label>
+                                <input id="editAssetContractNo" type="text" class="form-input" placeholder="例如：HT-2025-001" />
+                            </div>
+                            <div>
+                                <label class="form-label">供应商</label>
+                                <input id="editAssetSupplier" type="text" class="form-input" placeholder="例如：联想中国" />
+                            </div>
+                            <div>
+                                <label class="form-label">保修年限</label>
+                                <input id="editAssetWarrantyYears" type="number" min="0" class="form-input" placeholder="例如：3" />
+                            </div>
+                            <div>
+                                <label class="form-label">保修到期</label>
+                                <input id="editAssetWarrantyEndDate" type="date" class="form-input" />
+                            </div>
+                            <div>
+                                <label class="form-label">采购申请单</label>
+                                <input id="editAssetPurchaseRequestNo" type="text" class="form-input" placeholder="例如：PR-2025-009" />
+                            </div>
+                            <div>
+                                <label class="form-label">财务资产编号</label>
+                                <input id="editAssetFinanceAssetNo" type="text" class="form-input" placeholder="例如：FA-5566" />
+                            </div>
+                            <div>
+                                <label class="form-label">原值</label>
+                                <input id="editAssetOriginalValue" type="number" step="0.01" min="0" class="form-input" placeholder="例如：8500" />
+                            </div>
+                            <div>
+                                <label class="form-label">净值</label>
+                                <input id="editAssetNetValue" type="number" step="0.01" min="0" class="form-input" placeholder="例如：5200" />
+                            </div>
+                            <div>
+                                <label class="form-label">折旧年限</label>
+                                <input id="editAssetDepreciationYears" type="number" min="0" class="form-input" placeholder="例如：3" />
+                            </div>
+                            <div>
+                                <label class="form-label">发票号</label>
+                                <input id="editAssetInvoiceNo" type="text" class="form-input" placeholder="例如：INV-2025-001" />
+                            </div>
+                            <div>
+                                <label class="form-label">入库时间</label>
+                                <input id="editAssetInboundDate" type="date" class="form-input" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="editAssetError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="editAssetCancel" class="btn btn-secondary">取消</button>
+                <button id="editAssetSubmit" class="btn btn-primary disabled:opacity-50">保存修改</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="exportFieldsModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg max-h-[85vh]">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">导出字段配置</h3>
+                    <p class="modal-subtitle">勾选需要导出的字段，并拖动调整字段顺序。</p>
+                </div>
+                <button id="exportFieldsModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-3">
+                    <div id="exportFieldsModalError" class="alert alert-error hidden"></div>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="exportFieldsSelectAll" class="btn btn-secondary btn-sm" type="button">全选</button>
+                        <button id="exportFieldsSelectNone" class="btn btn-secondary btn-sm" type="button">全不选</button>
+                        <button id="exportFieldsResetDefault" class="btn btn-secondary btn-sm" type="button">恢复默认</button>
+                    </div>
+                    <div class="rounded-xl border border-gray-200 bg-white">
+                        <div class="px-4 py-2 border-b border-gray-100 text-xs text-gray-500">字段列表（可拖拽）</div>
+                        <div id="exportFieldsList" class="divide-y divide-gray-200"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="exportFieldsCancel" class="btn btn-secondary">取消</button>
+                <button id="exportFieldsConfirm" class="btn btn-primary">确认导出</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新购申请：不关联已有资产 -->
+    <div id="newPurchaseModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div><h3 class="modal-title">申请新购</h3><p class="modal-subtitle">下载模板、上传申请附件，由 IT 工程师确认</p></div>
+                <button id="newPurchaseClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body space-y-3">
+                <div><label class="form-label">附件模板</label><ul id="newPurchaseTemplates" class="space-y-2 text-sm"><li>加载中...</li></ul></div>
+                <div id="newPurchaseTemplateManager" class="hidden border rounded-lg p-3 space-y-2">
+                    <label for="newPurchaseTemplateFile" class="form-label">上传供用户下载的附件模板</label>
+                    <input id="newPurchaseTemplateFile" type="file" class="block w-full text-sm">
+                    <button id="newPurchaseTemplateUpload" type="button" class="btn btn-secondary">上传模板</button>
+                </div>
+                <div id="newPurchaseDepartmentWrap" class="hidden"><label for="newPurchaseDepartment" class="form-label">处理部门</label><select id="newPurchaseDepartment" class="form-select"></select></div>
+                <div><label for="newPurchaseDescription" class="form-label">新购需求</label><textarea id="newPurchaseDescription" rows="4" maxlength="3000" class="form-textarea" placeholder="请填写需要新购的设备及用途"></textarea></div>
+                <div><label for="newPurchaseFiles" class="form-label">申请附件</label><input id="newPurchaseFiles" type="file" multiple class="block w-full text-sm"><p class="text-xs text-gray-500 mt-1">上传填写好的申请附件，支持1至5个文件，每个不超过10MB。</p></div>
+                <div id="newPurchaseError" class="alert alert-error hidden" role="alert"></div>
+            </div>
+            <div class="modal-footer"><button id="newPurchaseCancel" class="btn btn-secondary">取消</button><button id="newPurchaseSubmit" class="btn btn-success">提交申请</button></div>
+        </div>
+    </div>
+
+    <!-- 申请维修/扩容弹窗 -->
+    <div id="repairModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="repairModalTitle" class="modal-title">申请维修</h3>
+                    <p id="repairModalSubtitle" class="modal-subtitle">选择资产并描述问题</p>
+                </div>
+                <button id="repairModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-3">
+                    <div>
+                        <label class="form-label">选择资产</label>
+                        <select id="repairAssetSelect" class="form-select">
+                            <option value="">加载中...</option>
+                        </select>
+                    </div>
+                    <div id="repairDeptSelectWrap" class="hidden">
+                        <label class="form-label">选择处理部门</label>
+                        <select id="repairDeptSelect" class="form-select"></select>
+                        <p class="text-xs text-gray-500 mt-1">选择由哪个部门的 IT 工程师处理</p>
+                    </div>
+                    <div>
+                        <label class="form-label">问题描述</label>
+                        <textarea id="repairDescription" rows="4" class="form-textarea" placeholder="请详细描述问题或扩容需求"></textarea>
+                    </div>
+                    <div id="repairModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="repairModalCancel" class="btn btn-secondary">取消</button>
+                <button id="repairModalSubmit" class="btn btn-primary">提交</button>
+            </div>
+            <input type="hidden" id="repairCategory" value="repair">
+        </div>
+    </div>
+
+    <!-- 申请归还弹窗（来自repairs页面）-->
+    <div id="returnRequestModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">申请归还</h3>
+                    <p class="modal-subtitle">选择要归还的资产</p>
+                </div>
+                <button id="returnRequestModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-3">
+                    <div>
+                        <label class="form-label">选择资产</label>
+                        <select id="returnAssetSelect" class="form-select">
+                            <option value="">加载中...</option>
+                        </select>
+                        <template id="returnAssetOptionTemplate">
+                            <option value=""></option>
+                        </template>
+                    </div>
+                    <div id="returnDeptSelectWrap" class="hidden">
+                        <label class="form-label">选择处理部门</label>
+                        <select id="returnDeptSelect" class="form-select"></select>
+                        <p class="text-xs text-gray-500 mt-1">选择由哪个部门的 IT 工程师处理</p>
+                    </div>
+                    <div>
+                        <label class="form-label">归还原因</label>
+                        <textarea id="returnReason" rows="3" class="form-textarea" placeholder="请说明归还原因"></textarea>
+                    </div>
+                    <div id="returnRequestModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="returnRequestModalCancel" class="btn btn-secondary">取消</button>
+                <button id="returnRequestModalSubmit" class="btn btn-primary">提交</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 申请处置弹窗 -->
+    <div id="scrapRequestModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">申请处置</h3>
+                    <p class="modal-subtitle">选择要处置的资产并指定方式</p>
+                </div>
+                <button id="scrapRequestModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-3">
+                    <div>
+                        <label class="form-label">选择资产</label>
+                        <select id="scrapAssetSelect" class="form-select">
+                            <option value="">加载中...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">处置方式</label>
+                        <select id="scrapDisposalType" class="form-select">
+                            <option value="">报废</option>
+                            <option value="sell">出售</option>
+                            <option value="return_supplier">归还供应商</option>
+                            <option value="transfer_customer">移交客户</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">处置原因</label>
+                        <textarea id="scrapReason" rows="3" class="form-textarea" placeholder="请说明处置原因（如：设备老化、无法维修等）"></textarea>
+                    </div>
+                    <div id="scrapRequestModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="scrapRequestModalCancel" class="btn btn-secondary">取消</button>
+                <button id="scrapRequestModalSubmit" class="btn btn-primary">提交</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 资产转移弹窗 -->
+    <div id="transferRequestModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">资产转移</h3>
+                    <p class="modal-subtitle">选择资产并指定目标责任人</p>
+                </div>
+                <button id="transferRequestModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-3">
+                    <div>
+                        <label class="form-label">选择资产</label>
+                        <select id="transferAssetSelect" class="form-select">
+                            <option value="">加载中...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">搜索目标责任人</label>
+                        <input
+                            type="text"
+                            id="transferUserSearchInput"
+                            class="form-input"
+                            placeholder="输入姓名或账号进行搜索"
+                            autocomplete="off"
+                        />
+                    </div>
+                    <div>
+                        <label class="form-label">目标责任人 *</label>
+                        <select id="transferUserSelect" class="form-select"></select>
+                        <p id="transferScopeHint" class="mt-1 text-xs text-gray-500 hidden"></p>
+                    </div>
+                    <div>
+                        <label class="form-label">目标部门</label>
+                        <p id="transferDeptDisplay" class="text-sm font-medium text-gray-900">-</p>
+                        <input type="hidden" id="transferTargetDept" />
+                    </div>
+                    <div>
+                        <label class="form-label">目标位置</label>
+                        <select id="transferTargetLocationInput" class="form-select">
+                            <option value="">请选择目标位置</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">备注</label>
+                        <textarea id="transferRemark" rows="2" class="form-textarea" placeholder="可填写转移原因或说明"></textarea>
+                    </div>
+                    <div id="transferRequestModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="transferRequestModalCancel" class="btn btn-secondary">取消</button>
+                <button id="transferRequestModalSubmit" class="btn btn-primary">提交</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Templates: 资产转移下拉选项 -->
+    <script type="text/x-template" id="tpl-transfer-user-placeholder">
+        <option value="">请选择</option>
+    </script>
+    <script type="text/x-template" id="tpl-transfer-user-empty">
+        <option value="">暂无可选择的用户</option>
+    </script>
+    <script type="text/x-template" id="tpl-transfer-asset-placeholder">
+        <option value="">请选择资产</option>
+    </script>
+    <script type="text/x-template" id="tpl-transfer-asset-empty">
+        <option value="">暂无可转移的资产</option>
+    </script>
+    <script type="text/x-template" id="tpl-transfer-asset-error">
+        <option value="">加载失败</option>
+    </script>
+
+    <!-- Templates: 分配资产用户列表 -->
+    <script type="text/x-template" id="tpl-assign-user-empty">
+        <div class="p-4 text-sm text-center">
+            <svg class="mx-auto h-8 w-8 text-gray-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+            </svg>
+            <div class="text-gray-500 font-medium">[[message]]</div>
+            <div class="text-xs text-gray-400 mt-1">[[subMessage]]</div>
+        </div>
+    </script>
+    <script type="text/x-template" id="tpl-assign-user-simple-empty">
+        <div class="p-4 text-sm text-center">
+            <div class="text-gray-500 font-medium">[[message]]</div>
+            <div class="text-xs text-gray-400 mt-1">[[subMessage]]</div>
+        </div>
+    </script>
+    <script type="text/x-template" id="tpl-assign-user-simple-item">
+        <div class="user-item p-2 border-b cursor-pointer hover:bg-gray-50 [[selectedClass]]" 
+             data-user-id="[[userId]]" 
+             data-user-name="[[userName]]"
+             data-username="[[username]]"
+             data-dept-id="[[deptId]]">
+            [[userName]] [[usernameText]] [[deptText]]
+        </div>
+    </script>
+    <script type="text/x-template" id="tpl-assign-user-minimal-item">
+        <div class="user-item p-2 border-b cursor-pointer hover:bg-gray-50 [[selectedClass]]" 
+             data-user-id="[[userId]]" 
+             data-user-name="[[userName]]"
+             data-username="[[username]]"
+             data-dept-id="[[deptId]]">
+            [[displayText]]
+        </div>
+    </script>
+    <script type="text/x-template" id="tpl-assign-user-item">
+        <div class="user-item group flex items-center p-3 cursor-pointer transition-all duration-200 border-b border-gray-50 last:border-b-0 hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 [[selectedClass]]" 
+             data-user-id="[[userId]]" 
+             data-user-name="[[userName]]"
+             data-username="[[username]]"
+             data-dept-id="[[deptId]]">
+            <!-- Avatar -->
+            <div class="flex-shrink-0 mr-3">
+                <div class="[[avatarColor]] text-white rounded-full w-10 h-10 flex items-center justify-center text-sm font-semibold shadow-sm group-hover:shadow-md transition-shadow">
+                    [[initials]]
+                </div>
+            </div>
+            
+            <!-- User Info -->
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center">
+                    <div class="font-medium text-gray-900 truncate">[[userName]]</div>
+                    [[checkmark]]
+                </div>
+                    [[usernameDiv]]
+                    [[deptDiv]]
+            </div>
+            
+            <!-- Selection indicator -->
+            <div class="flex-shrink-0 ml-2">
+                <div class="w-5 h-5 rounded-full border-2 [[indicatorClass]] transition-colors">
+                    [[indicatorSvg]]
+                </div>
+            </div>
+        </div>
+    </script>
+
+    <div id="assetContextMenu" class="fixed z-50 hidden min-w-[160px] rounded-lg border border-gray-200 bg-white shadow-lg">
+        <button id="assetContextEdit" type="button" class="w-full px-4 py-2 text-left text-sm text-emerald-600 hover:bg-emerald-50">编辑资产</button>
+        <button id="assetContextDelete" type="button" class="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50">删除资产</button>
+    </div>
+
+    <script src="/static/js/xlsx-lite.js"></script>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

@@ -1,0 +1,191 @@
+{{define "users_index.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="users-list" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-wrap gap-4 justify-between items-center mb-6">
+            <h1 class="text-2xl font-bold text-gray-800">{{.page_title}}</h1>
+            <div class="flex gap-3">
+                <button id="reloadUsersBtn" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50">刷新列表</button>
+            </div>
+        </div>
+
+        <div id="userStatusBox" class="hidden mb-4 px-4 py-3 rounded-xl text-sm"></div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 px-4 py-3 mb-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <input id="userKeywordInput" type="text" class="px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" style="min-width: 14rem;" placeholder="搜索用户名/姓名/部门">
+                    <button id="userSearchBtn" class="px-3 py-2 rounded-xl bg-blue-600 text-white text-sm shadow hover:bg-blue-500">搜索</button>
+                    <button id="userClearSearchBtn" class="px-3 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm hover:bg-gray-50">清空</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">用户名</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">姓名</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">企业微信</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">角色</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">部门</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">邮箱</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">电话</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">状态</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="userTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+            </table>
+            <template id="userRowTemplate">
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 js-user-username"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-user-realname"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-user-wx"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        <span class="js-user-role px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded"></span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-user-dept"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-user-email"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-user-phone"></td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="js-user-status px-2 py-1 text-xs rounded-full"></span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        <div class="flex gap-3 text-blue-600">
+                            <button class="hover:text-blue-800 js-user-edit" data-action="edit-user">编辑</button>
+                            <button class="text-amber-600 hover:text-amber-800 js-user-reset" data-action="reset-password">重置密码</button>
+                            <button class="text-red-600 hover:text-red-800 js-user-delete" data-action="delete-user">删除</button>
+                        </div>
+                    </td>
+                </tr>
+            </template>
+            <template id="userEmptyTemplate">
+                <tr>
+                    <td colspan="9" class="px-6 py-8 text-center text-gray-500">暂无用户数据</td>
+                </tr>
+            </template>
+            <div class="border-t border-gray-100 px-4 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div id="userPageInfo" class="text-sm text-gray-600"></div>
+                    <div class="flex items-center gap-2">
+                        <label class="text-sm text-gray-600" for="userPageSize">每页</label>
+                        <select id="userPageSize" class="px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" style="min-width: 6rem;">
+                            <option value="50">50</option>
+                            <option value="100" selected>100</option>
+                            <option value="200">200</option>
+                            <option value="500">500</option>
+                        </select>
+                        <div class="flex rounded-xl border border-gray-200 overflow-hidden">
+                            <button id="userPrevPageBtn" class="px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">上一页</button>
+                            <div class="w-px bg-gray-200"></div>
+                            <button id="userNextPageBtn" class="px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">下一页</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="userModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h2 id="userModalTitle" class="modal-title">新增用户</h2>
+                    <p class="modal-subtitle">填写账户信息并保存，默认状态为启用。</p>
+                </div>
+                <button data-close-user-modal class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <form id="userForm" class="modal-body">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="form-label">用户名 *</label>
+                        <input type="text" id="userUsername" class="form-input" required>
+                    </div>
+                    <div id="userPasswordGroup">
+                        <label class="form-label">初始密码 *</label>
+                        <input type="password" id="userPassword" class="form-input" required>
+                    </div>
+                    <div>
+                        <label class="form-label">姓名</label>
+                        <input type="text" id="userRealName" class="form-input">
+                    </div>
+                    <div>
+                        <label class="form-label">邮箱</label>
+                        <input type="email" id="userEmail" class="form-input">
+                    </div>
+                    <div>
+                        <label class="form-label">电话</label>
+                        <input type="text" id="userPhone" class="form-input">
+                    </div>
+                    <div>
+                        <label class="form-label">角色 *</label>
+                        <select id="userRole" class="form-select" required>
+                            <option value="admin" data-role-label="admin">管理员</option>
+                            <option value="purchase" data-role-label="purchase">采购</option>
+                            <option value="asset_admin" data-role-label="asset_admin">资产管理员</option>
+                            <option value="it_engineer" data-role-label="it_engineer">IT工程师</option>
+                            <option value="finance" data-role-label="finance">财务</option>
+                            <option value="employee" data-role-label="employee">员工</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">部门</label>
+                        <select id="userDepartment" class="form-select">
+                            <option value="">未分配</option>
+                        </select>
+                    </div>
+                    <div id="userStatusGroup" class="hidden">
+                        <label class="form-label">状态</label>
+                        <select id="userStatus" class="form-select">
+                            <option value="active">正常</option>
+                            <option value="inactive">禁用</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="userFormError" class="alert alert-error hidden" style="margin-top: 0.75rem;"></div>
+            </form>
+            <div class="modal-footer">
+                <button type="button" data-close-user-modal class="btn btn-secondary">取消</button>
+                <button id="userSaveBtn" type="submit" form="userForm" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="resetPasswordModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-sm">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h2 class="modal-title">重置密码</h2>
+                    <p class="modal-subtitle">请输入新的密码，保存后立即生效。</p>
+                </div>
+                <button data-close-reset-modal class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <form id="resetPasswordForm" class="modal-body">
+                <div class="space-y-3">
+                    <div>
+                        <label class="form-label">新密码 *</label>
+                        <input type="password" id="resetPasswordInput" class="form-input" required>
+                    </div>
+                    <div id="resetPasswordError" class="alert alert-error hidden"></div>
+                </div>
+            </form>
+            <div class="modal-footer">
+                <button type="button" data-close-reset-modal class="btn btn-secondary">取消</button>
+                <button type="submit" form="resetPasswordForm" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

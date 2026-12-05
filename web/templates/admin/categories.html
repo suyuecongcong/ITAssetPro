@@ -1,0 +1,185 @@
+{{define "admin_categories.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="admin-categories" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <section class="space-y-4">
+            <div class="bg-white rounded-2xl shadow-sm p-6">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <p class="text-xs uppercase text-blue-500">配置中心</p>
+                        <h1 class="text-2xl font-bold text-gray-900 mt-2">资产类别管理</h1>
+                        <div class="text-xs text-gray-400 mt-1">模板版本: categories-v2</div>
+                        <p class="text-sm text-gray-500 mt-2">可在线新增、编辑或下线资产类别。内置类别仅允许调整显示信息，不可修改 Value 或删除。</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="categoryFormReset" type="button" class="btn btn-secondary btn-sm">新增类别</button>
+                        <a href="/admin" class="btn btn-secondary btn-sm">返回</a>
+                    </div>
+                </div>
+                <div class="text-xs text-gray-400 mt-2">当前共有 <span id="categoryCount">0</span> 个类别</div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+                <form id="categoryForm" class="form-card flex flex-col gap-4 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                    <div class="flex items-center justify-between">
+                        <h3 id="categoryFormTitle" class="text-sm font-semibold text-gray-800">新增类别</h3>
+                        <span id="categoryFormBadge" class="hidden text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">编辑模式</span>
+                    </div>
+                    <div class="grid gap-4 md:grid-cols-2">
+                        <div>
+                            <label class="form-label">显示名称 *</label>
+                            <input id="categoryLabel" name="label" type="text" required class="form-input" placeholder="请输入类别显示名称">
+                            <p class="mt-1 text-xs text-gray-400">用户看到的类别名称</p>
+                        </div>
+                        <div>
+                            <label class="form-label">值 (Value) *</label>
+                            <input id="categoryValue" name="value" type="text" required class="form-input" placeholder="例如 NB / PC / SVR">
+                            <p class="mt-1 text-xs text-gray-400">建议使用大写编码（会自动转为大写并将空格替换为下划线）</p>
+                        </div>
+                        <div>
+                            <label class="form-label">适用范围</label>
+                            <input id="categoryScope" name="scope" type="text" class="form-input" placeholder="例如：采购入库、IT分配、资产列表">
+                            <p class="mt-1 text-xs text-gray-400">描述该类别的使用场景</p>
+                        </div>
+                        <div>
+                            <label class="form-label">显示排序</label>
+                            <input id="categorySort" name="sort_order" type="number" class="form-input" placeholder="数字越小越靠前" min="0">
+                            <p class="mt-1 text-xs text-gray-400">控制类别在列表中的显示顺序</p>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label">描述</label>
+                        <textarea id="categoryDescription" name="description" rows="2" class="form-textarea"></textarea>
+                    </div>
+                    <div id="categoryFormError" class="hidden alert alert-error"></div>
+                    <div id="categoryFormSuccess" class="hidden alert alert-success"></div>
+                    <div class="flex justify-end gap-3 mt-auto pt-4">
+                        <button id="categoryFormSubmit" type="submit" class="btn btn-primary btn-sm">保存</button>
+                        <button id="categoryFormCancel" type="button" class="btn btn-secondary btn-sm">重置</button>
+                    </div>
+                </form>
+
+                <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100">
+                    <div class="p-4 border-b border-gray-100">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-lg font-semibold text-gray-900">类别列表</h2>
+                                <span class="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-600" id="categoryCount">0</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="categorySearch" placeholder="搜索类别..." class="form-input text-sm">
+                                <select id="categoryFilter" class="form-select text-sm">
+                                    <option value="">全部类型</option>
+                                    <option value="built-in">内置类别</option>
+                                    <option value="custom">自定义类别</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200 text-sm" id="categoryTable">
+                            <thead class="bg-gray-50 text-left text-gray-500 uppercase text-xs sticky top-0">
+                                <tr>
+                                    <th class="px-4 py-3 font-medium">显示名称</th>
+                                    <th class="px-4 py-3 font-medium">值</th>
+                                    <th class="px-4 py-3 font-medium hidden md:table-cell">适用范围</th>
+                                    <th class="px-4 py-3 font-medium hidden lg:table-cell">描述</th>
+                                    <th class="px-4 py-3 text-center font-medium w-16">排序</th>
+                                    <th class="px-4 py-3 text-center font-medium w-16">类型</th>
+                                    <th class="px-4 py-3 text-right font-medium w-24">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="categoryTableBody" class="divide-y divide-gray-200">
+                                {{if .categories}}
+                                    {{range .categories}}
+                                        <tr class="hover:bg-gray-50 transition-colors" data-category-row="{{.ID}}">
+                                            <td class="px-4 py-3">
+                                                <div class="font-medium text-gray-900" data-field="label">{{.Label}}</div>
+                                                <div class="text-xs text-gray-500 md:hidden mt-1" data-field="scope">{{.Scope}}</div>
+                                            </td>
+                                            <td class="px-4 py-3">
+                                                <code class="px-2 py-1 bg-gray-100 rounded text-xs text-gray-700 break-all" data-field="value">{{.Value}}</code>
+                                            </td>
+                                            <td class="px-4 py-3 text-gray-500 hidden md:table-cell" data-field="scope">{{.Scope}}</td>
+                                            <td class="px-4 py-3 text-gray-500 hidden lg:table-cell max-w-xs" data-field="description">
+                                                <div class="truncate" title="{{.Description}}">{{.Description}}</div>
+                                            </td>
+                                            <td class="px-4 py-3 text-center text-gray-600" data-field="sort">{{.SortOrder}}</td>
+                                            <td class="px-4 py-3 text-center" data-field="badge">
+                                                <span class="inline-flex items-center px-2 py-1 text-xs rounded-full bg-blue-50 text-blue-600 font-medium leading-normal {{if not .BuiltIn}}hidden{{end}}" data-badge="built-in">内置</span>
+                                                <span class="inline-flex items-center px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-600 font-medium leading-normal {{if .BuiltIn}}hidden{{end}}" data-badge="custom">自定义</span>
+                                            </td>
+                                            <td class="px-4 py-3">
+                                                <div class="flex justify-end gap-1">
+                                                    <button class="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition-colors" data-action="edit" data-id="{{.ID}}" title="编辑">
+                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                                        </svg>
+                                                    </button>
+                                                    <button class="p-1.5 text-red-600 hover:bg-red-50 rounded transition-colors {{if .BuiltIn}}hidden{{end}}" data-action="delete" data-id="{{.ID}}" title="删除">
+                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                                        </svg>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {{end}}
+                                {{else}}
+                                    <tr>
+                                        <td colspan="7" class="px-4 py-6 text-center text-gray-400 text-sm">正在加载类别...</td>
+                                    </tr>
+                                {{end}}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <template id="categoryRowTemplate">
+            <tr class="hover:bg-gray-50 transition-colors" data-category-row>
+                <td class="px-4 py-3">
+                    <div class="font-medium text-gray-900" data-field="label"></div>
+                    <div class="text-xs text-gray-500 md:hidden mt-1" data-field="scope"></div>
+                </td>
+                <td class="px-4 py-3">
+                    <code class="px-2 py-1 bg-gray-100 rounded text-xs text-gray-700 break-all" data-field="value"></code>
+                </td>
+                <td class="px-4 py-3 text-gray-500 hidden md:table-cell" data-field="scope"></td>
+                <td class="px-4 py-3 text-gray-500 hidden lg:table-cell max-w-xs" data-field="description">
+                    <div class="truncate" title=""></div>
+                </td>
+                <td class="px-4 py-3 text-center text-gray-600" data-field="sort"></td>
+                <td class="px-4 py-3 text-center" data-field="badge">
+                    <span class="inline-flex items-center px-2 py-1 text-xs rounded-full bg-blue-50 text-blue-600 font-medium leading-normal" data-badge="built-in">内置</span>
+                    <span class="inline-flex items-center px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-600 font-medium leading-normal" data-badge="custom">自定义</span>
+                </td>
+                <td class="px-4 py-3">
+                    <div class="flex justify-end gap-1">
+                        <button class="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition-colors" data-action="edit" title="编辑">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                            </svg>
+                        </button>
+                        <button class="p-1.5 text-red-600 hover:bg-red-50 rounded transition-colors" data-action="delete" title="删除">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        </template>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

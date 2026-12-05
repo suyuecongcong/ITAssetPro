@@ -1,0 +1,91 @@
+{{define "assets_receive_batch.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>批量资产领用确认</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-8" data-page="asset-receive-batch" data-event-id="{{.event_id}}">
+    <main class="w-full max-w-3xl">
+        <div class="bg-white rounded-2xl shadow-sm p-6 sm:p-8">
+            <div class="flex flex-wrap justify-between items-start gap-3 mb-6">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800 mb-1">批量资产领用</h1>
+                    <p class="text-sm text-gray-500">有效期至 {{.expires_at}}</p>
+                </div>
+                <div class="flex gap-2">
+                    <button id="batchRejectBtn" class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-sm">拒绝</button>
+                    <button id="batchConfirmBtn" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">确认领用</button>
+                </div>
+            </div>
+
+            <div id="batchReceiveAlert" class="hidden mb-4 text-sm"></div>
+
+            <div class="overflow-hidden border border-gray-200 rounded-xl">
+                <div class="bg-gray-50 px-4 py-3 flex flex-wrap items-center gap-3 text-sm text-gray-700">
+                    <label class="flex items-center gap-2">
+                        <input id="batchSelectAll" type="checkbox" class="h-4 w-4">
+                        <span class="font-medium">全选</span>
+                    </label>
+                    <span id="batchSelectedCount" class="text-gray-500">已选 0</span>
+                    <span class="text-gray-400">共 {{len .assets}} 件</span>
+                </div>
+                <ul id="batchAssetList" class="divide-y divide-gray-200">
+                    {{- range .assets }}
+                    <li class="px-4 py-3 space-y-2">
+                        <div class="flex items-start gap-3">
+                            <input type="checkbox" class="batch-row-check mt-1 h-4 w-4" data-asset-id="{{.IDStr}}">
+                            <div class="flex-1 min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-sm font-semibold text-gray-900">资产编号：{{.AssetNo}}</span>
+                                    <span class="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">{{if .CategoryLabel}}{{.CategoryLabel}}{{else}}{{.Category}}{{end}}</span>
+                                </div>
+                                <div class="text-sm text-gray-800">资产型号：{{.Model}}</div>
+                                <div class="text-sm text-gray-800">存放位置：{{if .PendingLocation}}{{.PendingLocation}}{{else}}{{.Location}}{{end}}</div>
+                            </div>
+                        </div>
+                    </li>
+                    {{- end}}
+                </ul>
+                <div id="batchEmpty" class="px-6 py-8 text-center text-sm text-gray-500 {{if gt (len .assets) 0}}hidden{{end}}">暂无可确认的资产</div>
+            </div>
+
+            <template id="batchAssetItemTemplate">
+                <li class="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3">
+                    <div class="flex items-start gap-3 flex-1 min-w-0">
+                        <input type="checkbox" class="batch-row-check mt-1 h-4 w-4" data-asset-id="">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-semibold text-gray-900 js-batch-asset-no"></span>
+                                <span class="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 js-batch-category"></span>
+                            </div>
+                            <div class="text-sm text-gray-700 mt-0.5 js-batch-name"></div>
+                            <div class="text-xs text-gray-500 mt-1 js-batch-meta"></div>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-500 js-batch-id"></div>
+                </li>
+            </template>
+
+            <p class="mt-6 text-xs text-gray-400">事件ID：{{.event_id}}</p>
+        </div>
+    </main>
+    <script id="batchReceiveData" type="application/json">{{.data_json}}</script>
+    <script>
+        (function() {
+            var el = document.getElementById('batchReceiveData');
+            if (el && el.textContent) {
+                try {
+                    window.__batchReceiveData = JSON.parse(el.textContent);
+                } catch (e) {
+                    console.warn('failed to parse batchReceiveData', e);
+                }
+            }
+        })();
+    </script>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

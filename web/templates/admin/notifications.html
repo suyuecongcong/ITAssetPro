@@ -1,0 +1,318 @@
+{{define "admin_notifications.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="admin-notifications" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <section class="bg-white rounded-2xl shadow-sm p-6">
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <p class="text-xs uppercase text-blue-500">配置中心</p>
+                    <h1 class="text-2xl font-bold text-gray-900 mt-2">待办通知设置</h1>
+                    <p class="text-sm text-gray-500 mt-2">配置业务事件发生后通知谁，支持企业微信推送与 Webhook。</p>
+                </div>
+                <a href="/admin" class="btn btn-secondary btn-sm">返回</a>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                <div class="text-xs text-gray-500">配置总数</div>
+                <div class="mt-2 text-2xl font-bold text-gray-900"><span id="notificationSummaryTotal">0</span></div>
+                <div class="mt-1 text-xs text-gray-400">当前系统内通知配置</div>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                <div class="text-xs text-gray-500">已启用</div>
+                <div class="mt-2 text-2xl font-bold text-gray-900"><span id="notificationSummaryEnabled">0</span></div>
+                <div class="mt-1 text-xs text-gray-400">会参与发送</div>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                <div class="text-xs text-gray-500">已禁用</div>
+                <div class="mt-2 text-2xl font-bold text-gray-900"><span id="notificationSummaryDisabled">0</span></div>
+                <div class="mt-1 text-xs text-gray-400">不会发送</div>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-xs text-gray-500">最后刷新</div>
+                    <button id="notificationReloadBtn" type="button" class="btn btn-secondary btn-sm">刷新</button>
+                </div>
+                <div class="mt-2 text-sm text-gray-800" id="notificationLastLoadedAt">-</div>
+                <div class="mt-1 text-xs text-gray-400">同步当前配置列表</div>
+            </div>
+        </section>
+
+        <section class="bg-white rounded-2xl shadow-sm">
+            <div class="p-6 border-b border-gray-100">
+                <h2 class="text-lg font-semibold text-gray-900">通知策略说明</h2>
+                <p class="text-sm text-gray-500 mt-1">在这里配置“业务事件发生后通知谁”，例如：提交维修申请后通知 <span data-role-label="asset_admin">资产管理员</span>/<span data-role-label="it_engineer">IT工程师</span>。</p>
+            </div>
+            <div class="p-6 text-sm text-gray-700 space-y-2">
+                <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <div class="font-medium text-gray-800">推荐配置</div>
+                    <div class="text-xs text-gray-600 mt-1">维修申请提醒 / 扩容申请提醒：通知 <span data-role-label="asset_admin">资产管理员</span> + <span data-role-label="it_engineer">IT工程师</span>。</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="bg-white rounded-2xl shadow-sm">
+            <div class="p-6 border-b border-gray-100">
+                <h2 class="text-lg font-semibold text-gray-900">消息链接地址</h2>
+                <p class="text-sm text-gray-500 mt-1">用于企业微信消息卡片中的跳转链接前缀，例如：https://itassetpro.example.com。</p>
+            </div>
+            <div class="p-6">
+                <div class="grid grid-cols-1 gap-3">
+                    <div class="grid md:grid-cols-2 gap-3 items-center">
+                        <div class="flex-1">
+                            <label class="form-label">系统名称</label>
+                            <input id="systemName" type="text" class="form-input form-input-sm" placeholder="例如：ITAssetPro">
+                            <p class="mt-1 text-xs text-gray-400">显示在登录页、导航栏与企业微信消息卡片中。</p>
+                        </div>
+                        <div class="flex items-center gap-3 md:justify-end">
+                            <button id="systemNameSave" type="button" class="btn btn-primary btn-sm">保存名称</button>
+                            <button id="systemNameReload" type="button" class="btn btn-secondary btn-sm">刷新</button>
+                        </div>
+                    </div>
+                    <hr class="border-gray-100">
+                    <div class="grid grid-cols-1 gap-3 md:flex items-center">
+                    <div class="flex-1">
+                        <label class="form-label">系统 BaseURL</label>
+                        <input id="serverBaseUrl" type="url" class="form-input form-input-sm" placeholder="https://itassetpro.example.com">
+                        <p class="mt-1 text-xs text-gray-400">请填写外网/内网可访问的地址（包含协议），不要以 / 结尾。</p>
+                    </div>
+                    <div class="flex gap-3">
+                        <button id="serverBaseUrlSave" type="button" class="btn btn-primary btn-sm">保存</button>
+                        <button id="serverBaseUrlReload" type="button" class="btn btn-secondary btn-sm">刷新</button>
+                    </div>
+                </div>
+                <div class="mt-4 space-y-3">
+                    <label class="inline-flex items-center gap-2">
+                        <input id="wecomAutoLogin" type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                        <span class="text-sm text-gray-700">企业微信推送确认/取消后免登录进入系统</span>
+                    </label>
+                    <p class="text-xs text-gray-400">开启后，用户通过企业微信链接确认/取消领用后会自动完成登录，可直接查看名下设备。</p>
+                    <label class="inline-flex items-center gap-2">
+                        <input id="passwordEnabled" type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                        <span class="text-sm text-gray-700">允许用户名 + 密码登录</span>
+                    </label>
+                    <p class="text-xs text-gray-400">关闭后仅允许企业微信登录（网页授权或扫码）。</p>
+                    <label class="inline-flex items-center gap-2">
+                        <input id="wecomOAuthLogin" type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                        <span class="text-sm text-gray-700">允许企业微信网页授权登录（OAuth）</span>
+                    </label>
+                    <p class="text-xs text-gray-400">关闭后仅保留企业微信扫码登录。</p>
+                    <label class="inline-flex items-center gap-2">
+                        <input id="wecomWebLogin" type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                        <span class="text-sm text-gray-700">允许企业微信网页登录（扫码）</span>
+                    </label>
+                    <p class="text-xs text-gray-400">关闭后仅保留企业微信网页授权（OAuth）。</p>
+                </div>
+                <div id="serverBaseUrlStatus" class="hidden text-sm px-3 py-2 rounded-lg mt-3"></div>
+            </div>
+        </section>
+        <section class="bg-white rounded-2xl shadow-sm">
+            <div class="p-6 border-b border-gray-100 space-y-2">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg font-semibold text-gray-900">通知配置管理</h2>
+                        <p class="text-sm text-gray-500 mt-1">配置待办事项的逾期提醒规则，支持企业微信推送或自定义 Webhook。</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="notificationFormReset" type="button" class="btn btn-primary btn-sm">新增配置</button>
+                        <button id="notificationToolbarReload" type="button" class="btn btn-secondary btn-sm">刷新列表</button>
+                    </div>
+                </div>
+                <div class="text-xs text-gray-400">当前共有 <span id="notificationCount">0</span> 条配置</div>
+            </div>
+            <div class="grid gap-6 p-6">
+                <form id="notificationForm" class="form-card grid gap-4">
+                    <input type="hidden" id="notificationId" value="">
+                    <div class="flex items-center justify-between">
+                        <h3 id="notificationFormTitle" class="text-sm font-semibold text-gray-800">新增配置</h3>
+                        <span id="notificationFormBadge" class="hidden text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">编辑模式</span>
+                    </div>
+                    <div class="grid gap-4 md:grid-cols-2">
+                        <div>
+                            <label class="form-label">配置名称 *</label>
+                            <input id="notificationName" name="name" type="text" required class="form-input form-input-sm" placeholder="例如：逾期待办提醒">
+                        </div>
+                        <div>
+                            <label class="form-label">触发类型 *</label>
+                            <select id="notificationTriggerType" name="trigger_type" required class="form-select form-select-sm">
+                                <option value="immediate">即时提醒</option>
+                                <option value="overdue">逾期提醒</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">检查间隔（分钟）</label>
+                            <input id="notificationInterval" name="interval_minutes" type="number" min="0" class="form-input form-input-sm" placeholder="如 30~60；0 表示不限制">
+                            <p class="mt-1 text-xs text-gray-400">系统每隔多久扫描一次逾期。建议 30–60 分钟；填太大（如 1440）会变成一天才查一次。仅逾期提醒使用。</p>
+                        </div>
+                        <div>
+                            <label class="form-label">逾期阈值（分钟）</label>
+                            <input id="notificationOverdue" name="overdue_minutes" type="number" min="1" class="form-input form-input-sm" placeholder="如 60 表示超 1 小时判定逾期">
+                            <p class="mt-1 text-xs text-gray-400">待办超过多少分钟没人处理就算逾期。仅逾期提醒需要填写，其他类型会忽略。</p>
+                        </div>
+                        <div>
+                            <label class="form-label">启用状态</label>
+                            <label class="inline-flex items-center gap-2 mt-2">
+                                <input id="notificationEnabled" name="enabled" type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                <span class="text-sm text-gray-600">启用此通知配置</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="form-label">目标角色</label>
+                        <div id="notificationRoles" class="flex flex-wrap gap-3 mt-2">
+                            <label class="inline-flex items-center gap-2">
+                                <input type="checkbox" name="target_roles" value="purchase" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                <span class="text-sm text-gray-600" data-role-label="purchase">采购</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2">
+                                <input type="checkbox" name="target_roles" value="asset_admin" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                <span class="text-sm text-gray-600" data-role-label="asset_admin">资产管理员</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2">
+                                <input type="checkbox" name="target_roles" value="it_engineer" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                <span class="text-sm text-gray-600" data-role-label="it_engineer">IT工程师</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2">
+                                <input type="checkbox" name="target_roles" value="finance" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                <span class="text-sm text-gray-600" data-role-label="finance">财务</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2">
+                                <input type="checkbox" name="target_roles" value="employee" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                <span class="text-sm text-gray-600" data-role-label="employee">普通员工</span>
+                            </label>
+                        </div>
+                        <p class="mt-1 text-xs text-gray-400">不选则默认通知所有角色。资产分配通知会自动发送给被分配的员工。</p>
+                    </div>
+
+                    <div>
+                        <label class="form-label">Webhook URL（可选）</label>
+                        <input id="notificationWebhook" name="webhook_url" type="url" class="form-input form-input-sm" placeholder="https://example.com/webhook">
+                        <p class="mt-1 text-xs text-gray-400">填写后将同时向此地址推送通知，留空则仅使用企业微信。</p>
+                    </div>
+                    <div id="notificationFormError" class="hidden alert alert-error"></div>
+                    <div id="notificationFormSuccess" class="hidden alert alert-success"></div>
+                    <div class="flex flex-wrap gap-3">
+                        <button id="notificationFormSubmit" type="submit" class="btn btn-primary btn-sm">保存</button>
+                        <button id="notificationFormCancel" type="button" class="btn btn-secondary btn-sm">重置</button>
+                    </div>
+                </form>
+
+                <div class="border border-gray-100 rounded-2xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200 text-sm" id="notificationTable">
+                            <thead class="bg-gray-50 text-left text-gray-500 uppercase text-xs">
+                                <tr>
+                                    <th class="px-4 py-3">名称</th>
+                                    <th class="px-4 py-3">触发类型</th>
+                                    <th class="px-4 py-3">间隔</th>
+                                    <th class="px-4 py-3">逾期阈值</th>
+                                    <th class="px-4 py-3">目标角色</th>
+                                    <th class="px-4 py-3 text-center">状态</th>
+                                    <th class="px-4 py-3">上次执行</th>
+                                    <th class="px-4 py-3 text-right">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="notificationTableBody" class="divide-y divide-gray-200">
+                                <tr>
+                                    <td colspan="7" class="px-4 py-6 text-center text-gray-400 text-sm">正在加载配置...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Templates -->
+        <script type="text/x-template" id="tpl-notification-row">
+            <tr data-id="[[id]]">
+              <td class="px-4 py-3 font-medium text-gray-900">[[name]]</td>
+              <td class="px-4 py-3 text-gray-600">[[trigger]]</td>
+              <td class="px-4 py-3 text-gray-600">[[interval]]</td>
+              <td class="px-4 py-3 text-gray-600">[[overdue]]</td>
+              <td class="px-4 py-3 text-gray-600">[[roles]]</td>
+              <td class="px-4 py-3 text-center">[[status]]</td>
+              <td class="px-4 py-3 text-gray-500 text-xs">[[lastRunAt]]</td>
+              <td class="px-4 py-3 text-right space-x-2">
+                <button class="logs-btn text-gray-600 hover:underline text-sm">日志</button>
+                <button class="edit-btn text-blue-600 hover:underline text-sm">编辑</button>
+                <button class="delete-btn text-red-600 hover:underline text-sm">删除</button>
+              </td>
+            </tr>
+        </script>
+
+        <script type="text/x-template" id="tpl-notification-empty">
+            <tr>
+                <td colspan="8" class="px-4 py-6 text-center text-gray-400 text-sm">暂无配置</td>
+            </tr>
+        </script>
+
+        <script type="text/x-template" id="tpl-notification-log-row">
+            <tr>
+                <td class="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">[[time]]</td>
+                <td class="px-4 py-3 text-gray-700">[[trigger]]</td>
+                <td class="px-4 py-3 text-gray-700">[[entity]]</td>
+                <td class="px-4 py-3 text-gray-700">[[channel]]</td>
+                <td class="px-4 py-3 text-gray-700 max-w-xs truncate" title="[[recipientsFull]]">[[recipients]]</td>
+                <td class="px-4 py-3">[[status]]</td>
+                <td class="px-4 py-3 text-gray-500 max-w-xs truncate" title="[[errorFull]]">[[error]]</td>
+            </tr>
+        </script>
+
+        <script type="text/x-template" id="tpl-notification-log-empty">
+            <tr>
+                <td colspan="7" class="px-4 py-6 text-center text-gray-400 text-sm">暂无日志</td>
+            </tr>
+        </script>
+
+        <div id="notificationLogsModal" class="modal-overlay hidden items-center justify-center">
+            <div class="modal-panel modal-panel-lg">
+                <div class="modal-header">
+                    <div>
+                        <div class="modal-subtitle">通知日志</div>
+                        <div id="notificationLogsTitle" class="modal-title">-</div>
+                    </div>
+                    <button id="notificationLogsClose" type="button" class="btn btn-secondary btn-sm">关闭</button>
+                </div>
+                <div class="modal-body">
+                    <div id="notificationLogsError" class="hidden alert alert-error mb-3"></div>
+                    <div class="border border-gray-100 rounded-2xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                <thead class="bg-gray-50 text-left text-gray-500 uppercase text-xs">
+                                    <tr>
+                                        <th class="px-4 py-3">时间</th>
+                                        <th class="px-4 py-3">触发类型</th>
+                                        <th class="px-4 py-3">对象ID</th>
+                                        <th class="px-4 py-3">渠道</th>
+                                        <th class="px-4 py-3">发送给谁</th>
+                                        <th class="px-4 py-3">状态</th>
+                                        <th class="px-4 py-3">错误</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="notificationLogsTableBody" class="divide-y divide-gray-200">
+                                    <tr>
+                                        <td colspan="7" class="px-4 py-6 text-center text-gray-400 text-sm">暂无日志</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

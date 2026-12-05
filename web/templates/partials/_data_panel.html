@@ -1,0 +1,395 @@
+{{define "_data_panel"}}
+<div id="dataPanelSection" class="mb-8">
+    <style>
+        .dp-donut {
+            width: 120px;
+            height: 120px;
+            border-radius: 9999px;
+            position: relative;
+            display: grid;
+            place-items: center;
+            background: conic-gradient(#e5e7eb 0deg, #e5e7eb 360deg);
+        }
+
+        .dp-donut__center {
+            position: absolute;
+            width: 68px;
+            height: 68px;
+            border-radius: 9999px;
+            background: #fff;
+            display: grid;
+            place-items: center;
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+        }
+
+        .dp-donut__value {
+            font-size: 26px;
+            font-weight: 700;
+            color: #111827;
+            line-height: 1;
+        }
+
+        .legend-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 9999px;
+        }
+    </style>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 资产种类分布 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-800">资产种类分布</h3>
+                <span id="dataPanelTotalAssets" class="text-sm text-gray-500">共 0 台</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="relative flex-shrink-0">
+                    <div id="categoryPieChart" class="dp-donut">
+                        <div class="dp-donut__center">
+                            <span id="categoryPieChartValue" class="dp-donut__value">0</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="categoryStatsList" class="flex-1 space-y-1.5 text-sm" style="max-height: 140px; overflow-y: auto;">
+                    <div class="text-gray-400 text-center py-4">加载中...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 部门设备分布 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-800">部门设备分布</h3>
+                <span id="dataPanelTotalDepts" class="text-sm text-gray-500">共 0 个部门</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="relative flex-shrink-0">
+                    <div id="departmentPieChart" class="dp-donut">
+                        <div class="dp-donut__center">
+                            <span id="departmentPieChartValue" class="dp-donut__value">0</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="departmentStatsList" class="flex-1 space-y-1.5 text-sm" style="max-height: 140px; overflow-y: auto;">
+                    <div class="text-gray-400 text-center py-4">加载中...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 临近质保期设备 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-800">质保状态</h3>
+                <span class="text-xs text-gray-500">90天内到期 / 已过期</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="relative flex-shrink-0">
+                    <div id="warrantyPieChart" class="dp-donut">
+                        <div class="dp-donut__center">
+                            <span id="warrantyPieChartValue" class="dp-donut__value">0</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="warrantyStatsList" class="flex-1 space-y-1.5 text-sm">
+                    <div class="text-gray-400 text-center py-4">加载中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    // 避免重复初始化
+    if (window._dataPanelInitialized) return;
+    window._dataPanelInitialized = true;
+
+    function loadDataPanelStats() {
+        fetch('/api/dashboard/data-panel')
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 0 && data.data) {
+                    renderDataPanel(data.data);
+                }
+            })
+            .catch(err => {
+                console.error('加载数据面板失败:', err);
+                const errorHtml = '<div class="text-sm text-red-400 text-center py-4">加载失败</div>';
+                document.getElementById('categoryStatsList').innerHTML = errorHtml;
+                document.getElementById('departmentStatsList').innerHTML = errorHtml;
+                document.getElementById('warrantyStatsList').innerHTML = errorHtml;
+            });
+    }
+
+    function renderDataPanel(stats) {
+        const role = (document.body.dataset.role || '').trim();
+        const redirectScope = (document.body.dataset.dashboardRedirectScope || '').trim().toLowerCase();
+        const adminRoles = new Set(['admin', 'purchase', 'asset_admin', 'it_engineer', 'finance']);
+        const canRedirect = redirectScope === 'all' || adminRoles.has(role);
+        const redirectDisabledMsg = '无权限跳转，请联系管理员开启或调整范围';
+
+        const buildAssetsURL = (paramsObj) => {
+            const params = new URLSearchParams();
+            Object.entries(paramsObj || {}).forEach(([k, v]) => {
+                if (v !== undefined && v !== null && String(v).trim() !== '') {
+                    params.set(k, String(v).trim());
+                }
+            });
+            return `/assets?${params.toString()}`;
+        };
+
+        const attachNav = (nodeList, urlBuilder, fallback) => {
+            nodeList.forEach((el) => {
+                const url = urlBuilder(el);
+                if (!url) return;
+                el.classList.add('cursor-pointer', 'hover:bg-gray-50');
+                el.addEventListener('click', () => {
+                    if (!canRedirect) {
+                        if (fallback) fallback();
+                        return;
+                    }
+                    window.location.href = url;
+                });
+            });
+        };
+
+        // 更新总数
+        document.getElementById('dataPanelTotalAssets').textContent = '共 ' + stats.total_assets + ' 台';
+        document.getElementById('dataPanelTotalDepts').textContent = '共 ' + stats.total_departments + ' 个部门';
+
+        // 渲染资产种类分布（环形图 + 图例）
+        const categoryList = document.getElementById('categoryStatsList');
+        const categoryChart = document.getElementById('categoryPieChart');
+        const categoryValue = document.getElementById('categoryPieChartValue');
+        if (stats.category_stats && stats.category_stats.length > 0) {
+            const categorySegments = stats.category_stats.map(cat => ({
+                percent: cat.percent,
+                color: getCategoryHexColor(cat.category)
+            }));
+            const categoryTotal = stats.category_stats.reduce((sum, item) => sum + item.count, 0);
+            renderDonutChart(categoryChart, categoryValue, categorySegments, categoryTotal);
+            categoryList.innerHTML = stats.category_stats.map(cat => `
+                <div class="flex items-center justify-between rounded-lg px-2 py-1" data-category="${cat.category}">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="legend-dot" style="background-color: ${getCategoryHexColor(cat.category)}"></span>
+                        <span class="text-gray-700 truncate">${escapeHtml(cat.label)}</span>
+                    </div>
+                    <div class="flex items-center gap-1 flex-shrink-0">
+                        <span class="font-medium text-gray-900">${cat.count}</span>
+                        <span class="text-xs text-gray-400">(${cat.percent.toFixed(0)}%)</span>
+                    </div>
+                </div>
+            `).join('');
+            attachNav(categoryList.querySelectorAll('[data-category]'), (el) => {
+                const cat = el.getAttribute('data-category');
+                return buildAssetsURL({ category: cat, page_size: 50 });
+            }, () => alert(redirectDisabledMsg));
+        } else {
+            categoryChart.innerHTML = '';
+            categoryList.innerHTML = '<div class="text-gray-400 text-center py-4">暂无数据</div>';
+        }
+
+        // 渲染部门设备分布（环形图 + 图例）
+        const deptList = document.getElementById('departmentStatsList');
+        const deptChart = document.getElementById('departmentPieChart');
+        const deptValue = document.getElementById('departmentPieChartValue');
+        if (stats.department_stats && stats.department_stats.length > 0) {
+            const deptSegments = stats.department_stats.map((dept, idx) => ({
+                percent: dept.percent,
+                color: getDeptHexColor(idx)
+            }));
+            const deptTotal = stats.department_stats.reduce((sum, item) => sum + item.count, 0);
+            renderDonutChart(deptChart, deptValue, deptSegments, deptTotal);
+            deptList.innerHTML = stats.department_stats.map((dept, idx) => `
+                <div class="flex items-center justify-between rounded-lg px-2 py-1" data-department-id="${dept.department_id}">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="legend-dot" style="background-color: ${getDeptHexColor(idx)}"></span>
+                        <span class="text-gray-700 truncate">${escapeHtml(dept.department_name)}</span>
+                    </div>
+                    <div class="flex items-center gap-1 flex-shrink-0">
+                        <span class="font-medium text-gray-900">${dept.count}</span>
+                        <span class="text-xs text-gray-400">(${dept.percent.toFixed(0)}%)</span>
+                    </div>
+                </div>
+            `).join('');
+            attachNav(deptList.querySelectorAll('[data-department-id]'), (el) => {
+                const deptId = el.getAttribute('data-department-id');
+                return buildAssetsURL({ responsible_department_id: deptId, page_size: 50 });
+            }, () => alert(redirectDisabledMsg));
+        } else {
+            deptChart.innerHTML = '';
+            deptList.innerHTML = '<div class="text-gray-400 text-center py-4">暂无数据</div>';
+        }
+
+        // 渲染质保状态圆形图
+        const warrantyChart = document.getElementById('warrantyPieChart');
+        const warrantyValue = document.getElementById('warrantyPieChartValue');
+        const warrantyList = document.getElementById('warrantyStatsList');
+        const expiring90 = stats.warranty_expiring_90_days || 0;
+        const expired = stats.warranty_expired || 0;
+        const normal = stats.warranty_normal || 0;
+        const total = stats.total_assets || 0;
+        
+        if (total > 0) {
+            const expiringPercent = (expiring90 / total) * 100;
+            const expiredPercent = (expired / total) * 100;
+            const normalPercent = (normal / total) * 100;
+            const warrantyData = [
+                { label: '90天内到期', count: expiring90, percent: expiringPercent, color: '#F59E0B' },
+                { label: '已过期', count: expired, percent: expiredPercent, color: '#EF4444' },
+                { label: '质保正常', count: normal, percent: normalPercent, color: '#10B981' }
+            ];
+            renderDonutChart(warrantyChart, warrantyValue, warrantyData, total);
+            warrantyList.innerHTML = warrantyData.map(item => `
+                <div class="flex items-center justify-between rounded-lg px-2 py-1" data-warranty-scope="${item.label}">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="legend-dot" style="background-color: ${item.color}"></span>
+                        <span class="text-gray-700">${item.label}</span>
+                    </div>
+                    <div class="flex items-center gap-1 flex-shrink-0">
+                        <span class="font-medium text-gray-900">${item.count}</span>
+                        <span class="text-xs text-gray-400">(${item.percent.toFixed(0)}%)</span>
+                    </div>
+                </div>
+            `).join('');
+            attachNav(
+                warrantyList.querySelectorAll('[data-warranty-scope]'),
+                (el) => {
+                    const label = el.getAttribute('data-warranty-scope');
+                    if (label === '90天内到期') return buildAssetsURL({ warranty: 'expiring_90', page_size: 50 });
+                    if (label === '已过期') return buildAssetsURL({ warranty: 'expired', page_size: 50 });
+                    if (label === '质保正常') return buildAssetsURL({ warranty: 'normal', page_size: 50 });
+                    return null;
+                },
+                () => alert(redirectDisabledMsg)
+            );
+        } else {
+            warrantyChart.innerHTML = '';
+            warrantyList.innerHTML = '<div class="text-gray-400 text-center py-4">暂无数据</div>';
+        }
+    }
+
+    function renderDonutChart(donutEl, valueEl, segments, total) {
+        if (!donutEl) return;
+        if (!segments || segments.length === 0) {
+            donutEl.style.background = 'conic-gradient(#e5e7eb 0deg, #e5e7eb 360deg)';
+            if (valueEl) valueEl.textContent = '0';
+            return;
+        }
+
+        let start = 0;
+        const gradientParts = [];
+        segments.forEach(segment => {
+            const safePercent = Math.max(0, segment.percent || 0);
+            if (safePercent <= 0) return;
+            const angle = (safePercent / 100) * 360;
+            const end = Math.min(360, start + angle);
+            gradientParts.push(`${segment.color} ${start.toFixed(2)}deg ${end.toFixed(2)}deg`);
+            start = end;
+        });
+
+        if (start < 360) {
+            gradientParts.push(`#e5e7eb ${start.toFixed(2)}deg 360deg`);
+        }
+
+        donutEl.style.background = `conic-gradient(${gradientParts.join(', ')})`;
+        if (valueEl) valueEl.textContent = total;
+    }
+
+    function getCategoryHexColor(category) {
+        const normalized = String(category || '').trim();
+        const upper = normalized.toUpperCase();
+        const lower = normalized.toLowerCase();
+        const colors = {
+            // 当前系统主分类编码
+            'SVR': '#EF4444',
+            'SVT': '#DC2626',
+            'PC': '#10B981',
+            'NB': '#3B82F6',
+            'WST': '#6366F1',
+            'MON': '#8B5CF6',
+            'GPU': '#A855F7',
+            'MHD': '#14B8A6',
+            'STO': '#0EA5E9',
+            'SW': '#06B6D4',
+            'RT': '#22C55E',
+            'FW': '#F97316',
+            'AC': '#F59E0B',
+            'AP': '#84CC16',
+            'PTR': '#EC4899',
+            'PRJ': '#E11D48',
+            // 历史兼容值
+            'laptop': '#3B82F6',
+            'desktop': '#10B981',
+            'display': '#8B5CF6',
+            'printer': '#EC4899',
+            'projector': '#E11D48',
+            'server': '#EF4444',
+            'workstation': '#6366F1',
+            'industrial_pc': '#6366F1',
+            'other': '#6B7280'
+        };
+        if (colors[upper]) return colors[upper];
+        if (colors[lower]) return colors[lower];
+        const fallbackPalette = ['#3B82F6', '#10B981', '#8B5CF6', '#F59E0B', '#EC4899', '#EF4444', '#6366F1', '#F97316', '#14B8A6', '#A855F7'];
+        let hash = 0;
+        for (let i = 0; i < normalized.length; i++) {
+            hash = ((hash << 5) - hash) + normalized.charCodeAt(i);
+            hash |= 0;
+        }
+        const idx = Math.abs(hash) % fallbackPalette.length;
+        return fallbackPalette[idx];
+    }
+
+    function getDeptHexColor(idx) {
+        const colors = ['#3B82F6', '#10B981', '#8B5CF6', '#F59E0B', '#EC4899', '#EF4444', '#6366F1', '#F97316', '#14B8A6', '#A855F7'];
+        return colors[idx % colors.length];
+    }
+
+    function getDaysRemainingColor(days) {
+        if (days <= 0) return 'text-red-600';
+        if (days <= 7) return 'text-red-500';
+        if (days <= 30) return 'text-orange-500';
+        if (days <= 90) return 'text-yellow-600';
+        return 'text-gray-600';
+    }
+
+    function getDaysRemainingBorderColor(days) {
+        if (days <= 0) return 'border-red-500';
+        if (days <= 7) return 'border-red-400';
+        if (days <= 30) return 'border-orange-400';
+        if (days <= 90) return 'border-yellow-400';
+        return 'border-gray-300';
+    }
+
+    function formatDaysRemaining(days) {
+        if (days <= 0) return '已过期';
+        if (days === 1) return '明天到期';
+        if (days <= 7) return days + '天后';
+        if (days <= 30) return days + '天后';
+        return days + '天后';
+    }
+
+    function formatDate(dateStr) {
+        if (!dateStr) return '-';
+        const d = new Date(dateStr);
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // 页面加载后执行
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', loadDataPanelStats);
+    } else {
+        loadDataPanelStats();
+    }
+})();
+</script>
+{{end}}

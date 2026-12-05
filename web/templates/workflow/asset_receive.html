@@ -1,0 +1,165 @@
+{{define "asset_receive.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-receive" data-role="{{.role}}" data-roles="{{.roles_str}}" data-user-id="{{.user.ID}}">
+    {{template "_nav" .}}
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6"><a href="/workflow/pending" class="text-blue-600">&larr; 返回待办</a></div>
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h1 class="text-xl font-bold text-gray-800 mb-4">资产接收 - 完善实物信息</h1>
+            <div class="mb-6 p-4 bg-blue-50 rounded-lg text-sm text-gray-600 space-y-1">
+                <p>流程编号: <span class="font-medium">{{.workflow.ID}}</span></p>
+                <p>发起人: <span class="font-medium">{{if .workflow.Initiator}}{{.workflow.Initiator.RealName}}{{end}}</span></p>
+            </div>
+
+            <div class="mb-8 border border-gray-200 rounded-xl p-4 bg-gray-50">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-gray-800"><span data-role-label="purchase">采购</span>处理过程</h2>
+                    <span class="text-sm text-gray-500">来自<span data-role-label="purchase">采购</span>申请</span>
+                </div>
+                <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700">
+                    <div>
+                        <dt class="text-gray-500 mb-1">合同名称 *</dt>
+                        <dd id="purchaseContractName" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">合同编号 *</dt>
+                        <dd id="purchaseContractNo" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">采购订单号</dt>
+                        <dd id="purchaseOrderNo" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商名称 *</dt>
+                        <dd id="purchaseSupplier" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商地址 *</dt>
+                        <dd id="purchaseSupplierAddress" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商联系人 *</dt>
+                        <dd id="purchaseSupplierContact" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商电话 *</dt>
+                        <dd id="purchaseSupplierPhone" class="font-medium">-</dd>
+                    </div>
+                </dl>
+                <div class="mt-4">
+                    <h3 class="text-sm font-semibold text-gray-800 mb-2">验收内容</h3>
+                    <ul class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-gray-700" id="purchaseCheckList">
+                        <li class="flex items-start gap-2"><span class="text-gray-500">外观检查：</span><span id="checkAppearance" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">附件检查：</span><span id="checkAttachment" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">配置检查：</span><span id="checkConfig" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">安全检查：</span><span id="checkSafety" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">售后检查：</span><span id="checkAftersale" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">功能检查：</span><span id="checkFunction" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">性能检查：</span><span id="checkPerformance" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">兼容性检查：</span><span id="checkCompatibility" class="flex-1">-</span></li>
+                        <li class="flex items-start gap-2"><span class="text-gray-500">其他检查：</span><span id="checkOther" class="flex-1">-</span></li>
+                    </ul>
+                </div>
+                <div class="mt-4">
+                    <h3 class="text-sm font-semibold text-gray-800 mb-2">采购资产清单</h3>
+                    <div class="overflow-x-auto border border-gray-200 rounded-lg">
+                        <table class="min-w-full text-sm">
+                            <thead class="bg-gray-50 text-gray-600">
+                                <tr>
+                                    <th class="px-4 py-2 text-left">设备型号</th>
+                                    <th class="px-4 py-2 text-left">类别</th>
+                                    <th class="px-4 py-2 text-center">数量</th>
+                                    <th class="px-4 py-2 text-right">单价</th>
+                                    <th class="px-4 py-2 text-left">采购申请单号</th>
+                                    <th class="px-4 py-2 text-center">保修年限</th>
+                                </tr>
+                            </thead>
+                            <tbody id="receiveAssetSummaryBody" class="divide-y divide-gray-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <form id="receiveForm" data-workflow-id="{{.workflow.ID}}">
+                <div id="receiveAssetList" class="space-y-4 mb-6"></div>
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">备注</label>
+                    <textarea id="receiveComment" name="comment" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg"></textarea>
+                </div>
+                <div id="receiveError" class="hidden mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm"></div>
+                <div class="flex justify-end gap-4">
+                    <button id="receiveReject" type="button" class="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">拒绝</button>
+                    <button id="receiveSubmit" type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">提交并流转</button>
+                </div>
+            </form>
+        </div>
+    </main>
+    <!-- Templates -->
+    <!-- 采购资产清单行模板（供 renderPurchaseAssetSummary 使用） -->
+    <template id="tpl-purchase-asset-row">
+        <tr class="border-t border-gray-100">
+            <td class="px-4 py-2">[[name]]</td>
+            <td class="px-4 py-2">[[category]]</td>
+            <td class="px-4 py-2 text-center">[[quantity]]</td>
+            <td class="px-4 py-2 text-right">[[price]]</td>
+            <td class="px-4 py-2">[[purchase_request_no]]</td>
+            <td class="px-4 py-2 text-center">[[warranty_years]]</td>
+        </tr>
+    </template>
+
+    <script type="text/x-template" id="tpl-asset-receive-card">
+      <div class="border border-gray-200 rounded-lg p-4 space-y-4" data-asset-index="[[assetIndex]]" data-asset-name="[[assetName]]" data-asset-category="[[assetCategory]]">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs text-gray-500">资产 [[assetOrder]]</p>
+            <p class="text-base font-semibold text-gray-800">[[assetName]]</p>
+          </div>
+          <span class="text-sm text-gray-500">[[categoryName]]</span>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">区域 *</label>
+            <select name="location" required class="w-full px-3 py-2 border border-gray-300 rounded [[readonlyCls]]" [[disabledAttr]]>
+              [[regionOptions]]
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">资产类别 *</label>
+            <select name="category" required class="w-full px-3 py-2 border border-gray-300 rounded [[readonlyCls]]" [[disabledAttr]]>
+              [[categoryOptions]]
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">资产编码 *</label>
+            <input type="text" name="asset_no" value="[[assetNo]]" required class="w-full px-3 py-2 border border-gray-300 rounded [[readonlyCls]]" placeholder="如：ZC-2024-NB-00000001" [[readonlyAttr]]>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">型号 *</label>
+            <input type="text" name="model" value="[[model]]" required list="assetModelOptions" autocomplete="off" class="w-full px-3 py-2 border border-gray-300 rounded [[readonlyCls]]" [[readonlyAttr]]>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">品牌 *</label>
+            <input type="text" name="brand" value="[[brand]]" required class="w-full px-3 py-2 border border-gray-300 rounded [[readonlyCls]]" [[readonlyAttr]]>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">序列号(SN) *</label>
+            <input type="text" name="sn" value="[[sn]]" required class="w-full px-3 py-2 border border-gray-300 rounded [[readonlyCls]]" [[readonlyAttr]]>
+          </div>
+          <div class="col-span-2">
+            <label class="block text-sm font-medium text-gray-700 mb-1">备注</label>
+            <textarea name="comment" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded [[readonlyCls]]" [[readonlyAttr]]>[[comment]]</textarea>
+          </div>
+        </div>
+      </div>
+    </script>
+    <datalist id="assetModelOptions"></datalist>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

@@ -1,0 +1,98 @@
+{{define "admin_index.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="admin-dashboard" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main id="adminDashboard" class="max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-8">
+        <section class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 space-y-4 sm:space-y-6 mobile-card">
+            <div class="flex flex-wrap gap-4 sm:gap-6 items-center justify-between">
+                <div>
+                    <p class="text-xs sm:text-sm text-gray-500">当前管理员</p>
+                    <h1 class="text-lg sm:text-2xl font-bold text-gray-900 mt-1">{{.user.RealName}}</h1>
+                    <p class="text-gray-500 text-xs sm:text-sm mt-1 sm:mt-2">在这里统一管理角色、密码与系统用户。</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                <a href="/admin/knowledge-base" class="group rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-emerald-400 hover:bg-emerald-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-emerald-700 font-semibold">知识库管理</div>
+                    <p class="text-xs text-emerald-700/80">维护智能问答检索的制度说明与FAQ。</p>
+                    <span class="text-xs text-emerald-500 group-hover:text-emerald-700">进入配置 &rarr;</span>
+                </a>
+                <a href="/admin/categories" class="group rounded-2xl border border-dashed border-blue-200 bg-blue-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-blue-400 hover:bg-blue-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-blue-500 font-semibold">资产类别管理</div>
+                    <p class="text-xs text-blue-600/80">维护资产类别及对应编码，供采购与建卡流程使用。</p>
+                    <span class="text-xs text-blue-400 group-hover:text-blue-600">进入配置 &rarr;</span>
+                </a>
+                <a href="/admin/permissions" class="group rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-indigo-400 hover:bg-indigo-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-indigo-600 font-semibold">权限设置</div>
+                    <p class="text-xs text-indigo-600/80">配置资产编辑成员白名单、未登录访问资产详情等权限。</p>
+                    <span class="text-xs text-indigo-400 group-hover:text-indigo-600">进入配置 &rarr;</span>
+                </a>
+                <a href="/admin/api-store" class="group rounded-2xl border border-dashed border-sky-200 bg-sky-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-sky-400 hover:bg-sky-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-sky-700 font-semibold">API 开放平台</div>
+                    <p class="text-xs text-sky-700/80">生成 API Key，配置接口权限与可访问资产类别。</p>
+                    <span class="text-xs text-sky-500 group-hover:text-sky-700">进入配置 &rarr;</span>
+                </a>
+                <a href="/admin/notifications" class="group rounded-2xl border border-dashed border-amber-200 bg-amber-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-amber-400 hover:bg-amber-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-amber-600 font-semibold">待办通知设置</div>
+                    <p class="text-xs text-amber-600/80">配置即时通知/逾期提醒规则，并设置企业微信消息跳转链接 BaseURL。</p>
+                    <span class="text-xs text-amber-400 group-hover:text-amber-600">进入配置 &rarr;</span>
+                </a>
+                <a href="/admin/message-queue" class="group rounded-2xl border border-dashed border-teal-200 bg-teal-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-teal-400 hover:bg-teal-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-teal-700 font-semibold">消息队列日志</div>
+                    <p class="text-xs text-teal-700/80">查看企业微信通知发送记录，按触发类型/状态搜索并分页。</p>
+                    <span class="text-xs text-teal-500 group-hover:text-teal-700">进入查看 &rarr;</span>
+                </a>
+                <a href="/admin/wecom-sync" class="group rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-emerald-400 hover:bg-emerald-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-emerald-700 font-semibold">企业微信成员同步</div>
+                    <p class="text-xs text-emerald-700/80">从企业微信通讯录导入/更新系统用户。</p>
+                    <span class="text-xs text-emerald-500 group-hover:text-emerald-700">进入配置 &rarr;</span>
+                </a>
+                <a href="/admin/personnel" class="group rounded-2xl border border-dashed border-lime-200 bg-lime-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-lime-400 hover:bg-lime-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-lime-700 font-semibold">人员管理</div>
+                    <p class="text-xs text-lime-700/80">统一管理系统用户及部门，并支持从企微同步。</p>
+                    <span class="text-xs text-lime-500 group-hover:text-lime-700">进入管理 &rarr;</span>
+                </a>
+                <a href="/admin/logs" class="group rounded-2xl border border-dashed border-purple-200 bg-purple-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-purple-400 hover:bg-purple-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-purple-600 font-semibold">操作日志</div>
+                    <p class="text-xs text-purple-600/80">查看系统操作记录，追踪入库、分配、回收、导出等操作。</p>
+                    <span class="text-xs text-purple-400 group-hover:text-purple-600">查看日志 &rarr;</span>
+                </a>
+                <a href="/admin/workflow-settings" class="group rounded-2xl border border-dashed border-rose-200 bg-rose-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-rose-400 hover:bg-rose-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-rose-600 font-semibold">流程设置</div>
+                    <p class="text-xs text-rose-600/80">配置资产流程的步骤 </p>
+                    <span class="text-xs text-rose-400 group-hover:text-rose-600">进入配置 &rarr;</span>
+                </a>
+                <a href="/admin/print-settings" class="group rounded-2xl border border-dashed border-amber-200 bg-amber-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-amber-400 hover:bg-amber-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-amber-600 font-semibold">打印设置</div>
+                    <p class="text-xs text-amber-600/80">自定义 打印模板</p>
+                    <span class="text-xs text-amber-400 group-hover:text-amber-600">进入配置 &rarr;</span>
+                </a>
+                <a href="/admin/inventory" class="group rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-emerald-400 hover:bg-emerald-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-emerald-600 font-semibold">盘点管理</div>
+                    <p class="text-xs text-emerald-600/80">批量创建盘点计划、自动分派责任人并监控逾期任务。</p>
+                    <span class="text-xs text-emerald-400 group-hover:text-emerald-600">进入配置 &rarr;</span>
+                </a>
+                <a href="/admin/database" class="group rounded-2xl border border-dashed border-cyan-200 bg-cyan-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-cyan-400 hover:bg-cyan-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-cyan-700 font-semibold">数据库配置</div>
+                    <p class="text-xs text-cyan-700/80">在 SQLite 与 PostgreSQL 间切换，并查看连接延迟与同步状态。</p>
+                    <span class="text-xs text-cyan-500 group-hover:text-cyan-700">进入配置 &rarr;</span>
+                </a>
+                <a href="/admin/license" class="group rounded-2xl border border-dashed border-violet-200 bg-violet-50/40 p-3 sm:p-4 flex flex-col gap-2 hover:border-violet-400 hover:bg-violet-50 transition mobile-card">
+                    <div class="text-xs sm:text-sm text-violet-600 font-semibold">授权管理</div>
+                    <p class="text-xs text-violet-600/80">查看授权状态、管理设备码与商业授权。</p>
+                    <span class="text-xs text-violet-400 group-hover:text-violet-600">进入管理 &rarr;</span>
+                </a>
+            </div>
+        </section>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

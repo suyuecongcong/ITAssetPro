@@ -1,0 +1,117 @@
+{{define "workflow_scrap.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-scrap" data-role="{{.role}}" data-roles="{{.roles_str}}">
+    {{template "_nav" .}}
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6"><a href="/workflow/pending" class="text-blue-600 hover:text-blue-800">&larr; 返回待办</a></div>
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex items-start justify-between gap-4">
+                <div class="min-w-0">
+                    <h1 class="text-xl font-bold text-gray-800 mb-1">资产报废</h1>
+                    <div class="text-sm text-gray-500">流程编号: <span class="font-medium text-gray-800">{{.workflow.ID}}</span></div>
+                    <div class="text-sm text-gray-500">当前步骤: <span class="font-medium text-gray-800">{{if .current_step_name}}{{.current_step_name}}{{else}}步骤{{.workflow.CurrentStep}}{{end}}</span></div>
+                </div>
+            </div>
+
+            {{if .asset}}
+            <div class="mt-6 rounded-xl border border-gray-100 bg-gray-50 p-4 text-sm">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div><span class="text-gray-500">资产编号：</span><span class="font-medium text-gray-900">{{.asset.AssetNo}}</span></div>
+                    <div><span class="text-gray-500">资产名称：</span><span class="font-medium text-gray-900">{{.asset.Name}}</span></div>
+                    <div><span class="text-gray-500">当前状态：</span><span class="font-medium text-gray-900">{{.asset.GetStatusName}}</span></div>
+                    <div><span class="text-gray-500">责任人：</span><span class="font-medium text-gray-900">{{if .asset.ResponsibleUser}}{{.asset.ResponsibleUser.RealName}}{{else}}-{{end}}</span></div>
+                </div>
+            </div>
+            {{end}}
+
+            <form id="scrapWorkflowForm" class="mt-6" data-workflow-id="{{.workflow.ID}}">
+                <div class="space-y-6">
+                    <section class="rounded-xl border border-gray-100 p-4">
+                        <div class="text-sm font-semibold text-gray-800">报废原因（发起人填写）</div>
+                        <div id="scrapReasonView" class="mt-2 text-sm text-gray-700 break-words">-</div>
+                    </section>
+
+                    <section id="itScrapSection" class="rounded-xl border border-gray-100 p-4 hidden">
+                        <div class="text-sm font-semibold text-gray-800">IT评估（是否有利用价值）</div>
+                        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="form-label">是否有利用价值</label>
+                                <select id="scrapItValue" class="form-select">
+                                    <option value="">请选择</option>
+                                    <option value="yes">有</option>
+                                    <option value="no">无</option>
+                                </select>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="assetAdminScrapSection" class="rounded-xl border border-gray-100 p-4 hidden">
+                        <div class="text-sm font-semibold text-gray-800"><span data-role-label="asset_admin">资产管理员</span>核对</div>
+                        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="form-label">核对结果</label>
+                                <select id="scrapAssetAdminCheck" class="form-select">
+                                    <option value="">请选择</option>
+                                    <option value="ok">信息一致</option>
+                                    <option value="mismatch">信息不一致</option>
+                                </select>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="financeScrapSection" class="rounded-xl border border-gray-100 p-4 hidden">
+                        <div class="text-sm font-semibold text-gray-800"><span data-role-label="finance">财务</span>确认与回收信息</div>
+                        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="form-label">资产原值（确认）</label>
+                                <input id="scrapOriginalValue" type="number" step="0.01" min="0" class="form-input" placeholder="例如：12999.00" />
+                            </div>
+                            <div>
+                                <label class="form-label">处置方式</label>
+                                <select id="scrapMode" class="form-select">
+                                    <option value="">请选择</option>
+                                    <option value="recycle">供应商回收</option>
+                                    <option value="sell">出售</option>
+                                    <option value="donate">捐赠</option>
+                                    <option value="discard">丢弃</option>
+                                    <option value="other">其他</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label">回收供应商</label>
+                                <input id="scrapVendor" type="text" class="form-input" placeholder="例如：联想" />
+                            </div>
+                            <div>
+                                <label class="form-label">回收单号/凭证号</label>
+                                <input id="scrapOrderNo" type="text" class="form-input" placeholder="例如：REC-2025-0001" />
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="rounded-xl border border-gray-100 p-4">
+                        <div class="text-sm font-semibold text-gray-800">审批意见</div>
+                        <div class="mt-3">
+                            <textarea id="scrapComment" rows="3" class="form-textarea" placeholder="请输入审批意见（可选）"></textarea>
+                        </div>
+                    </section>
+
+                    <div id="scrapError" class="hidden alert alert-error"></div>
+                    <div class="flex justify-end gap-4">
+                        <button id="scrapReject" type="button" class="btn btn-secondary">拒绝</button>
+                        <button id="scrapSubmit" type="submit" class="btn btn-primary disabled:opacity-50">通过并流转</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

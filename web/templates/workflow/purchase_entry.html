@@ -1,0 +1,244 @@
+{{define "purchase_entry.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-purchase" data-role="{{.role}}" data-roles="{{.roles_str}}">
+    {{template "_nav" .}}
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6"><a href="/workflow/pending" class="text-blue-600 hover:text-blue-800">&larr; 返回待办</a></div>
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h1 class="text-xl font-bold text-gray-800 mb-6">采购入库申请</h1>
+            <form id="purchaseForm" data-categories='{{json .categories}}' data-departments='{{json .departments}}' data-storage-locations='{{json .storage_locations}}'>
+                <div class="grid grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">合同名称 *</label>
+                        <input type="text" name="contract_name" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">合同编号 *</label>
+                        <input type="text" name="contract_no" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">供应商名称 *</label>
+                        <input type="text" name="supplier" list="supplierOptions" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                        <datalist id="supplierOptions"></datalist>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">供应商地址 *</label>
+                        <input type="text" name="supplier_address" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">供应商联系人 *</label>
+                        <input type="text" name="supplier_contact" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">供应商电话 *</label>
+                        <input type="text" name="supplier_phone" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                <div class="mb-6 border-t border-gray-200 pt-4">
+                    <h3 class="text-sm font-semibold text-gray-800 mb-3">验收内容</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm text-gray-700 mb-1">外观检查 *</label>
+                            <select name="check_appearance" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                <option value="">请选择</option>
+                                <option value="通过">通过</option>
+                                <option value="不通过">不通过</option>
+                                <option value="不涉及">不涉及</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-700 mb-1">附件和文档检查 *</label>
+                            <select name="check_attachment" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                <option value="">请选择</option>
+                                <option value="通过">通过</option>
+                                <option value="不通过">不通过</option>
+                                <option value="不涉及">不涉及</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-700 mb-1">型号和配置检查 *</label>
+                            <select name="check_config" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                <option value="">请选择</option>
+                                <option value="通过">通过</option>
+                                <option value="不通过">不通过</option>
+                                <option value="不涉及">不涉及</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-700 mb-1">安全性检查 *</label>
+                            <select name="check_safety" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                <option value="">请选择</option>
+                                <option value="通过">通过</option>
+                                <option value="不通过">不通过</option>
+                                <option value="不涉及">不涉及</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-700 mb-1">售后维护 *</label>
+                            <select name="check_aftersale" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                <option value="">请选择</option>
+                                <option value="通过">通过</option>
+                                <option value="不通过">不通过</option>
+                                <option value="不涉及">不涉及</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-700 mb-1">功能测试 *</label>
+                            <select name="check_function" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                <option value="">请选择</option>
+                                <option value="通过">通过</option>
+                                <option value="不通过">不通过</option>
+                                <option value="不涉及">不涉及</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-700 mb-1">性能测试 *</label>
+                            <select name="check_performance" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                <option value="">请选择</option>
+                                <option value="通过">通过</option>
+                                <option value="不通过">不通过</option>
+                                <option value="不涉及">不涉及</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-700 mb-1">兼容性测试 *</label>
+                            <select name="check_compatibility" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                <option value="">请选择</option>
+                                <option value="通过">通过</option>
+                                <option value="不通过">不通过</option>
+                                <option value="不涉及">不涉及</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-700 mb-1">其他检查 *</label>
+                            <select name="check_other" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                <option value="">请选择</option>
+                                <option value="通过">通过</option>
+                                <option value="不通过">不通过</option>
+                                <option value="不涉及">不涉及</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <label class="block text-sm font-medium text-gray-700">资产清单 *</label>
+                        <div class="flex items-center gap-2">
+                            <button id="downloadPurchaseTemplateBtn" type="button" class="px-3 py-1 text-white text-sm rounded border shadow-sm" style="background-color:#2563eb;border-color:#1d4ed8;">下载模板</button>
+                            <button id="importPurchaseExcelBtn" type="button" class="px-3 py-1 text-white text-sm rounded border shadow-sm" style="background-color:#7c3aed;border-color:#6d28d9;">Excel导入</button>
+                            <button id="addAssetBtn" type="button" class="px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700">+ 添加资产</button>
+                            <input id="purchaseExcelInput" type="file" accept=".xlsx" class="hidden">
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500 mb-3">导入格式：类别/设备型号/数量/单价/采购申请单号/保修年限/部门/存放地点/资产类型/品牌/型号/备注（建议先下载模板）</p>
+                    <div id="purchaseImportInfo" class="hidden mb-3 p-2 rounded bg-purple-50 text-purple-700 text-sm"></div>
+                    <div id="purchaseImportPreview" class="hidden mb-3 overflow-x-auto border border-gray-200 rounded-lg">
+                        <table class="min-w-full text-sm">
+                            <thead class="bg-gray-50 text-gray-600">
+                                <tr>
+                                    <th class="px-3 py-2 text-left">类别</th>
+                                    <th class="px-3 py-2 text-left">设备型号</th>
+                                    <th class="px-3 py-2 text-right">数量</th>
+                                    <th class="px-3 py-2 text-right">单价</th>
+                                    <th class="px-3 py-2 text-left">采购申请单号</th>
+                                    <th class="px-3 py-2 text-right">保修年限</th>
+                                    <th class="px-3 py-2 text-left">部门</th>
+                                    <th class="px-3 py-2 text-left">存放地点</th>
+                                    <th class="px-3 py-2 text-left">资产类型</th>
+                                    <th class="px-3 py-2 text-left">品牌</th>
+                                    <th class="px-3 py-2 text-left">型号</th>
+                                    <th class="px-3 py-2 text-left">备注</th>
+                                </tr>
+                            </thead>
+                            <tbody id="purchaseImportPreviewBody" class="divide-y divide-gray-100"></tbody>
+                        </table>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <div id="assetListContainer" class="space-y-4 min-w-max"></div>
+                    </div>
+                    <template id="purchaseAssetTemplate">
+                        <div class="flex min-w-[1520px] gap-4 items-end p-4 bg-gray-50 rounded-lg" data-index="">
+                            <div class="flex-1">
+                                <label class="block text-xs text-gray-500 mb-1">类别</label>
+                                <select class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="category"></select>
+                            </div>
+                            <div class="flex-1">
+                                <label class="block text-xs text-gray-500 mb-1">设备型号</label>
+                                <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="name" value="">
+                            </div>
+                            <div class="w-24">
+                                <label class="block text-xs text-gray-500 mb-1">数量</label>
+                                <input type="number" min="1" class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="quantity" value="1">
+                            </div>
+                            <div class="w-32">
+                                <label class="block text-xs text-gray-500 mb-1">单价</label>
+                                <input type="number" step="0.01" class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="price" value="0">
+                            </div>
+                            <div class="w-44">
+                                <label class="block text-xs text-gray-500 mb-1">采购申请单号</label>
+                                <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="purchase_request_no" value="">
+                            </div>
+                            <div class="w-28">
+                                <label class="block text-xs text-gray-500 mb-1">保修年限</label>
+                                <select class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="warranty_years">
+                                    <option value="1">1年</option>
+                                    <option value="2">2年</option>
+                                    <option value="3">3年</option>
+                                    <option value="5">5年</option>
+                                </select>
+                            </div>
+                            <div class="w-52">
+                                <label class="block text-xs text-gray-500 mb-1">采购部门</label>
+                                <select class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="department_id"></select>
+                            </div>
+                            <div class="w-52">
+                                <label class="block text-xs text-gray-500 mb-1">采购地点</label>
+                                <select class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="location"></select>
+                            </div>
+                            <div class="w-32">
+                                <label class="block text-xs text-gray-500 mb-1">资产类型</label>
+                                <select class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="asset_type">
+                                    <option value="fixed" selected>固定资产</option>
+                                    <option value="general">通用资产</option>
+                                </select>
+                            </div>
+                            <div class="w-32">
+                                <label class="block text-xs text-gray-500 mb-1">品牌</label>
+                                <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="brand" value="">
+                            </div>
+                            <div class="w-32">
+                                <label class="block text-xs text-gray-500 mb-1">型号</label>
+                                <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="model" value="">
+                            </div>
+                            <div class="flex-1">
+                                <label class="block text-xs text-gray-500 mb-1">备注</label>
+                                <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded text-sm" data-field="remark" value="">
+                            </div>
+                            <button type="button" class="px-2 py-2 text-red-600 hover:text-red-800 remove-asset">
+                              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </template>
+                </div>
+                <div id="purchaseError" class="hidden mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm"></div>
+                <div id="purchaseSuccess" class="hidden mb-4 p-3 bg-green-100 text-green-700 rounded-lg text-sm"></div>
+                <div class="flex justify-end">
+                    <button id="purchaseSubmit" type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+                        提交申请
+                    </button>
+                </div>
+            </form>
+        </div>
+    </main>
+    <script src="/static/js/xlsx-lite.js"></script>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

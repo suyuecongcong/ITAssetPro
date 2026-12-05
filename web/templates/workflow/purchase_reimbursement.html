@@ -1,0 +1,113 @@
+{{define "purchase_reimbursement.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-purchase-reimbursement" data-role="{{.role}}" data-roles="{{.roles_str}}">
+    {{template "_nav" .}}
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6"><a href="/workflow/pending" class="text-blue-600">&larr; 返回待办</a></div>
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h1 class="text-xl font-bold text-gray-800 mb-6"><span data-role-label="purchase">采购</span>报销单 - 填写后提交给<span data-role-label="finance">财务</span>建卡</h1>
+
+            <div class="mb-8 border border-gray-200 rounded-xl p-4 bg-gray-50">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-gray-800"><span data-role-label="purchase">采购</span>录入结果</h2>
+                    <span class="text-sm text-gray-500">来自采购申请</span>
+                </div>
+                <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700">
+                    <div>
+                        <dt class="text-gray-500 mb-1">合同名称 *</dt>
+                        <dd id="purchaseContractName" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">合同编号 *</dt>
+                        <dd id="purchaseContractNo" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">采购订单号</dt>
+                        <dd id="purchaseOrderNo" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商名称 *</dt>
+                        <dd id="purchaseSupplier" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商地址 *</dt>
+                        <dd id="purchaseSupplierAddress" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商联系人 *</dt>
+                        <dd id="purchaseSupplierContact" class="font-medium">-</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商电话 *</dt>
+                        <dd id="purchaseSupplierPhone" class="font-medium">-</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="mb-8 border border-emerald-100 rounded-xl p-4 bg-white">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-gray-800">资产管理员录入结果</h2>
+                    <span class="text-sm text-gray-500">上一步处理完成</span>
+                </div>
+                <div id="receiveResultCards" class="space-y-3 text-sm text-gray-700">
+                    <p class="text-gray-500">加载中...</p>
+                </div>
+            </div>
+
+            <div class="mb-8 border border-indigo-100 rounded-xl p-4 bg-white">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-gray-800"><span data-role-label="it_engineer">IT 分配</span>录入结果</h2>
+                    <span class="text-sm text-gray-500">上一步处理完成</span>
+                </div>
+                <div id="itAssignResultCards" class="space-y-3 text-sm text-gray-700">
+                    <p class="text-gray-500">加载中...</p>
+                </div>
+            </div>
+
+            <form id="reimbursementForm" data-workflow-id="{{.workflow.ID}}">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">报销单号 *</label>
+                        <input type="text" name="reimbursement_no" class="w-full px-3 py-2 border border-gray-300 rounded" required />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">报销金额 *</label>
+                        <input type="number" name="reimbursement_amount" min="0" step="0.01" class="w-full px-3 py-2 border border-gray-300 rounded" required />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">报销日期 *</label>
+                        <input type="date" name="reimbursement_date" class="w-full px-3 py-2 border border-gray-300 rounded" required />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">合同编号 *</label>
+                        <input type="text" name="contract_no" class="w-full px-3 py-2 border border-gray-300 rounded" required />
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">附件说明</label>
+                        <input type="text" name="reimbursement_attachment" class="w-full px-3 py-2 border border-gray-300 rounded" placeholder="例如：报销单扫描件/附件链接" />
+                    </div>
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">备注</label>
+                    <textarea id="reimbursementComment" name="comment" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg"></textarea>
+                </div>
+                <div id="reimbursementError" class="hidden mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm"></div>
+                <div id="reimbursementSuccess" class="hidden mb-4 p-3 bg-green-100 text-green-700 rounded-lg text-sm"></div>
+                <div class="flex justify-end gap-4">
+                    <button id="reimbursementReject" type="button" class="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">拒绝</button>
+                    <button id="reimbursementSubmit" type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">提交报销单</button>
+                </div>
+            </form>
+        </div>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

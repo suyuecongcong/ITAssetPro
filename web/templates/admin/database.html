@@ -1,0 +1,145 @@
+{{define "admin_database.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="admin-database" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <section class="bg-white rounded-2xl shadow-sm p-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
+                <p class="text-xs uppercase tracking-wide text-blue-500">数据库配置</p>
+                <h1 class="text-2xl font-bold text-gray-900 mt-1">SQLite / PostgreSQL 切换</h1>
+                <p class="text-sm text-gray-500 mt-2">默认使用本地 SQLite，可在此配置远端 PostgreSQL。保存后系统会将所有数据同步至 PostgreSQL，完成后请手动重启服务。</p>
+            </div>
+            <div class="flex flex-col gap-2 text-sm text-gray-600">
+                <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-600 border border-blue-100">默认 SQLite：{{.default_sqlite}}</span>
+                <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-600 border border-amber-100">同步期间请避免业务操作</span>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs text-gray-500">当前运行数据库</span>
+                    <button id="dbReloadBtn" type="button" class="btn btn-secondary btn-xxs">刷新</button>
+                </div>
+                <div class="mt-3 text-2xl font-semibold text-gray-900" id="dbActiveMode">-</div>
+                <p class="mt-1 text-xs text-gray-400">应用启动时使用的数据库类型</p>
+            </div>
+            <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+                <div class="text-xs text-gray-500">已保存配置</div>
+                <div class="mt-3 text-xl font-semibold text-gray-900" id="dbConfiguredMode">-</div>
+                <p class="mt-1 text-xs text-gray-400" id="dbConfiguredDesc">-</p>
+            </div>
+            <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs text-gray-500">连接延迟</span>
+                    <button id="dbLatencyBtn" type="button" class="btn btn-secondary btn-xxs">重新检测</button>
+                </div>
+                <div class="mt-3 text-xl font-semibold text-gray-900" id="dbLatencyValue">-</div>
+                <p class="mt-1 text-xs text-gray-400" id="dbLatencyTimestamp">-</p>
+            </div>
+            <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+                <div class="text-xs text-gray-500">重启状态</div>
+                <div class="mt-3 flex items-center gap-2">
+                    <span id="dbRestartBadge" class="inline-flex items-center px-2 py-1 rounded-lg text-xs font-semibold bg-gray-100 text-gray-600">状态未知</span>
+                </div>
+                <p class="mt-1 text-xs text-gray-400">保存后需手动重启服务以生效</p>
+            </div>
+        </section>
+
+        <section class="bg-white rounded-2xl shadow-sm">
+            <div class="p-6 border-b border-gray-100 flex flex-col gap-2">
+                <h2 class="text-lg font-semibold text-gray-900">数据库连接配置</h2>
+                <p class="text-sm text-gray-500">选择运行模式并填写连接信息。切换至 PostgreSQL 时会自动清空远端数据并从 SQLite 全量同步，请确保远端库可连接且账号拥有建表/写入权限。</p>
+                <div id="dbInfoAlert" class="hidden text-xs px-3 py-2 rounded-lg bg-blue-50 text-blue-700 border border-blue-100"></div>
+                <div id="dbErrorAlert" class="hidden text-sm px-3 py-2 rounded-lg bg-red-50 text-red-600 border border-red-100"></div>
+                <div id="dbSuccessAlert" class="hidden text-sm px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100"></div>
+            </div>
+            <form id="dbSettingsForm" class="p-6 space-y-6">
+                <div class="grid gap-4 md:grid-cols-2">
+                    <label class="form-radio-card">
+                        <input type="radio" name="db_mode" id="dbModeSqlite" value="sqlite" checked>
+                        <div>
+                            <div class="text-sm font-semibold text-gray-900">本地 SQLite</div>
+                            <p class="text-xs text-gray-500 mt-1">默认模式，使用单机文件存储，部署简单。</p>
+                        </div>
+                    </label>
+                    <label class="form-radio-card">
+                        <input type="radio" name="db_mode" id="dbModePostgres" value="postgresql">
+                        <div>
+                            <div class="text-sm font-semibold text-gray-900">远程 PostgreSQL</div>
+                            <p class="text-xs text-gray-500 mt-1">适合生产环境，多人协作与高并发场景。</p>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="grid gap-4 md:grid-cols-2">
+                    <div>
+                        <label class="form-label flex items-center justify-between">
+                            SQLite 文件路径
+                            <span class="text-xs text-gray-400">默认：{{.default_sqlite}}</span>
+                        </label>
+                        <input id="sqliteFile" type="text" class="form-input form-input-sm" placeholder="./data/itassetpro.db">
+                        <p class="mt-1 text-xs text-gray-400">仍会作为数据源，用于同步至 PostgreSQL。</p>
+                    </div>
+                    <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-700">
+                        <p class="font-semibold mb-1">切换注意事项</p>
+                        <ul class="list-disc list-inside space-y-1">
+                            <li>保存 PostgreSQL 配置后会立即执行全量同步（先删除远端数据，再写入）。</li>
+                            <li>同步期间业务应暂停，完成后需要手动重启服务才会使用远端数据库。</li>
+                            <li>若要回退至 SQLite，只需再次选择“本地 SQLite”并保存。</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div id="postgresFields" class="space-y-4">
+                    <div class="grid gap-4 md:grid-cols-2">
+                        <div>
+                            <label class="form-label">PostgreSQL Host *</label>
+                            <input id="pgHost" type="text" class="form-input form-input-sm" placeholder="例如：db.example.com">
+                        </div>
+                        <div>
+                            <label class="form-label">Port *</label>
+                            <input id="pgPort" type="number" class="form-input form-input-sm" placeholder="5432" min="1" max="65535">
+                        </div>
+                        <div>
+                            <label class="form-label">用户名 *</label>
+                            <input id="pgUsername" type="text" class="form-input form-input-sm" placeholder="例如：itassetpro">
+                        </div>
+                        <div>
+                            <label class="form-label">密码 *</label>
+                            <input id="pgPassword" type="password" class="form-input form-input-sm" placeholder="请输入数据库密码">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="form-label">数据库名称 *</label>
+                            <input id="pgDatabase" type="text" class="form-input form-input-sm" placeholder="例如：itassetpro">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <button id="dbSaveBtn" type="submit" class="btn btn-primary btn-sm">保存并同步</button>
+                    <button type="button" id="dbCancelBtn" class="btn btn-secondary btn-sm">还原当前配置</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="bg-white rounded-2xl shadow-sm p-6">
+            <h3 class="text-base font-semibold text-gray-900">操作提示</h3>
+            <ul class="mt-3 text-sm text-gray-600 space-y-2 list-disc list-inside">
+                <li>系统每次启动仍会先打开 SQLite，再根据配置决定是否切换到 PostgreSQL。</li>
+                <li>保存 PostgreSQL 配置后请在服务端日志中确认同步成功，随后手动重启。</li>
+                <li>若远端连接失败或同步出错，系统会保持原有数据库不变，请修复后重新尝试。</li>
+            </ul>
+        </section>
+    </main>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

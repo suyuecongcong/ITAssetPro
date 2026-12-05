@@ -1,0 +1,120 @@
+{{define "workflow_lifecycle_inspection"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-lifecycle-inspection" data-role="{{.role}}" data-roles="{{.roles_str}}">
+    {{template "_nav" .}}
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6"><a href="/workflow/pending" class="text-blue-600 hover:text-blue-800">&larr; 返回待办</a></div>
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="border-b border-gray-100 pb-5">
+                <h1 class="text-2xl font-bold text-gray-900">{{.page_title}}</h1>
+                <p class="mt-2 text-sm text-gray-500">流程编号：{{.workflow.ID}} · 当前步骤：{{.current_step_name}}</p>
+            </div>
+            <section class="mt-6">
+                <h2 class="text-lg font-semibold text-gray-900 mb-3">退回信息</h2>
+                <pre id="inspectionFormData" class="text-sm bg-gray-900 text-gray-100 rounded-lg p-4 overflow-auto whitespace-pre-wrap"></pre>
+            </section>
+            <form id="inspectionWorkflowForm" class="mt-6 space-y-4" data-workflow-id="{{.workflow.ID}}" data-business-type="{{.workflow.BusinessType}}">
+                <div>
+                    <label class="form-label" for="inspectionDisposition">验收去向 *</label>
+                    <select id="inspectionDisposition" class="form-select" required>
+                        <option value="restock">完好，重新入库</option>
+                        <option value="repair">故障，转维修</option>
+                        <option value="scrap">损坏，转报废</option>
+                        <option value="missing">缺失登记</option>
+                    </select>
+                </div>
+                <div id="inspectionLocationWrap">
+                    <label class="form-label" for="inspectionLocation">归库位置 *</label>
+                    <select id="inspectionLocation" class="form-select"><option value="">请选择受控存放位置</option></select>
+                </div>
+                <div>
+                    <label class="form-label" for="inspectionCondition">验收说明 *</label>
+                    <textarea id="inspectionCondition" class="form-textarea" rows="3" required placeholder="说明外观、功能、缺损等验收结果"></textarea>
+                </div>
+                <div>
+                    <label class="form-label" for="inspectionComment">处理意见</label>
+                    <textarea id="inspectionComment" class="form-textarea" rows="2"></textarea>
+                </div>
+                <div id="inspectionError" class="hidden alert alert-error"></div>
+                <div class="flex justify-end gap-3">
+                    <button type="button" id="inspectionReject" class="btn btn-secondary">拒绝</button>
+                    <button type="submit" class="btn btn-primary">确认验收分流</button>
+                </div>
+            </form>
+        </div>
+    </main>
+    {{template "_scripts" .}}
+    <script>
+    (function () {
+      var initial = {{json .workflow.FormData}} || {};
+      var pre = document.getElementById("inspectionFormData");
+      if (pre) pre.textContent = JSON.stringify(initial, null, 2);
+      var form = document.getElementById("inspectionWorkflowForm");
+      var disposition = document.getElementById("inspectionDisposition");
+      var locationWrap = document.getElementById("inspectionLocationWrap");
+      var locationInput = document.getElementById("inspectionLocation");
+      var conditionInput = document.getElementById("inspectionCondition");
+      var commentInput = document.getElementById("inspectionComment");
+      var errorEl = document.getElementById("inspectionError");
+      var isConsumable = form.dataset.businessType === "admin_consumable_return";
+      function syncFields() {
+        var needsLocation = !isConsumable && disposition.value === "restock";
+        locationWrap.classList.toggle("hidden", !needsLocation);
+        locationInput.required = needsLocation;
+      }
+      function showError(message) {
+        errorEl.textContent = message || "提交失败";
+        errorEl.classList.remove("hidden");
+      }
+      async function submit(action) {
+        errorEl.classList.add("hidden");
+        if (action === "approve" && !conditionInput.value.trim()) throw new Error("请填写验收说明");
+        if (action === "approve" && !isConsumable && disposition.value === "restock" && !locationInput.value.trim()) throw new Error("请填写归库位置");
+        var response = await fetchJSON("/api/workflow/" + encodeURIComponent(form.dataset.workflowId) + "/handle", {
+          method: "POST",
+          body: JSON.stringify({
+            action: action,
+            comment: commentInput.value.trim(),
+            form_data: action === "approve" ? {
+              disposition: disposition.value,
+              location: locationInput.value.trim(),
+              condition_report: conditionInput.value.trim()
+            } : {}
+          })
+        });
+        var data = response && response.data ? response.data : response;
+        if (!data || data.code !== 0) throw new Error((data && data.message) || "提交失败");
+        window.location.href = "/workflow/pending";
+      }
+      disposition.value = initial.disposition || "restock";
+      locationInput.value = initial.location || "";
+      if (!isConsumable) {
+        fetch("/api/storage-locations").then(function (response) { return response.json(); }).then(function (payload) {
+          var rows = Array.isArray(payload.data) ? payload.data : [];
+          rows.forEach(function (row) {
+            var name = row.name || row.location || row.value || "";
+            if (!name) return;
+            var option = document.createElement("option");
+            option.value = name;
+            option.textContent = row.full_name || row.path || name;
+            locationInput.appendChild(option);
+          });
+          locationInput.value = initial.location || "";
+        }).catch(function () {});
+      }
+      disposition.addEventListener("change", syncFields);
+      syncFields();
+      form.addEventListener("submit", function (event) { event.preventDefault(); submit("approve").catch(function (err) { showError(err.message); }); });
+      document.getElementById("inspectionReject").addEventListener("click", function () { submit("reject").catch(function (err) { showError(err.message); }); });
+    })();
+    </script>
+</body>
+</html>
+{{end}}

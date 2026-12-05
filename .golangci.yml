@@ -1,0 +1,65 @@
+version: "2"
+run:
+  timeout: 15m
+  modules-download-mode: readonly
+linters:
+  enable:
+    - errcheck
+    - govet
+    # v2 includes the former gosimple checks in staticcheck; typecheck is built in.
+    - staticcheck
+    - unused
+    - ineffassign
+    - misspell
+  settings:
+    errcheck:
+      check-type-assertions: true
+    govet:
+      disable:
+        - fieldalignment
+      enable-all: true
+    misspell:
+      locale: US
+      # Existing database and API status values use this valid British spelling.
+      # Keep their persisted representation compatible with older installations.
+      ignore-rules:
+        - cancelled
+    staticcheck:
+      # Preserve v1 staticcheck (SA) and gosimple (S1) scope. The v2 merge also
+      # contains stylecheck (ST) and quick-fix (QF), which were not enabled before.
+      checks:
+        - SA*
+        - S1*
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      - linters:
+          - errcheck
+        path: _test\.go
+      - linters:
+          - staticcheck
+        text: SA1019
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+issues:
+  max-issues-per-linter: 50
+  max-same-issues: 3
+severity:
+  default: warning
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

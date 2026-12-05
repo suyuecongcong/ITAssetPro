@@ -1,0 +1,514 @@
+{{define "admin_assets.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css?v=20260715-asset-lifecycle-r3">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="admin-assets" data-role="{{.role}}" data-roles="{{.roles_str}}" data-can-manage="{{.can_manage}}">
+    {{template "_nav" .}}
+    <main id="adminAssetsPage" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
+            <div class="flex flex-wrap items-center gap-3">
+                <h1 class="text-2xl font-bold text-gray-800">{{.page_title}}</h1>
+                <div class="inline-flex items-center rounded-lg bg-gray-100 p-1 text-sm">
+                    <a href="/assets" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-700">IT设备</a>
+                    <a href="/general-assets" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-700">通用资产</a>
+                    <a href="/admin-assets" class="px-3 py-1 rounded-md bg-white text-gray-900 shadow-sm">行政资产</a>
+                    <a href="/intangible-assets" class="px-3 py-1 rounded-md text-gray-500 hover:text-gray-700">无形资产</a>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button id="adminAssetCreateBtn" class="group relative overflow-hidden bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-lg hover:from-emerald-600 hover:to-emerald-700 transition-all duration-200 shadow-sm hover:shadow-md transform hover:-translate-y-0.5 px-4 py-2 text-sm sm:text-base">
+                    <div class="relative z-10 flex items-center gap-2">
+                        <svg class="w-4 h-4 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        <span>新增资产</span>
+                    </div>
+                    <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Tab switch -->
+        <div class="mb-6">
+            <div class="inline-flex items-center rounded-lg bg-gray-100 p-1 text-sm">
+                <button id="tabFixed" class="px-4 py-1.5 rounded-md bg-white text-gray-900 shadow-sm font-medium" onclick="switchAdminAssetTab('fixed')">行政固定资产</button>
+                <button id="tabConsumable" class="px-4 py-1.5 rounded-md text-gray-500 hover:text-gray-700 font-medium" onclick="switchAdminAssetTab('consumable')">行政耗材</button>
+            </div>
+        </div>
+
+        <!-- Fixed asset section -->
+        <div id="fixedSection">
+            <div class="bg-white rounded-xl shadow-sm p-4 mb-6">
+                <div class="flex flex-col lg:flex-row gap-4 items-center">
+                    <input id="fixedFilterKeyword" type="text" placeholder="搜索名称/资产编号/品牌/型号" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 w-full lg:w-96">
+                    <select id="fixedFilterCategory" class="px-4 py-2 border border-gray-300 rounded-lg w-full lg:w-auto">
+                        <option value="">全部类别</option>
+                        <option value="furniture">办公家具</option>
+                        <option value="office_equipment">办公设备</option>
+                        <option value="appliance">家电</option>
+                        <option value="vehicle">车辆</option>
+                        <option value="transport">交通工具</option>
+                        <option value="decoration">装饰/绿化</option>
+                    </select>
+                    <select id="fixedFilterStatus" class="px-4 py-2 border border-gray-300 rounded-lg w-full lg:w-auto">
+                        <option value="">全部状态</option>
+                        <option value="idle">闲置</option>
+                        <option value="in_use">在用</option>
+                        <option value="maintenance">维修中</option>
+                        <option value="missing">缺失</option>
+                        <option value="scrapped">已报废</option>
+                        <option value="disposed">已处置</option>
+                    </select>
+                    <button id="fixedFilterReset" class="px-4 py-2 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50">清空</button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="table-responsive">
+                    <table class="divide-y divide-gray-200 text-sm whitespace-nowrap min-w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">资产编号</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">名称</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">类别</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">品牌</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">状态</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">位置</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">责任人</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fixedTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+                <div class="px-3 py-2 border-t border-gray-200 flex flex-wrap gap-4 justify-between items-center text-sm text-gray-600">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span>共 <span id="fixedTotal">0</span> 条记录</span>
+                        <span>共 <span id="fixedTotalPages">1</span> 页</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="fixedPrevPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">上一页</button>
+                        <span>第 <span id="fixedPage">1</span> / <span id="fixedTotalPagesDisplay">1</span> 页</span>
+                        <button id="fixedNextPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">下一页</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span>跳至</span>
+                        <input id="fixedGotoPageInput" type="number" min="1" class="w-20 px-2 py-1 border border-gray-300 rounded" placeholder="页码">
+                        <button id="fixedGotoPageBtn" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50">跳转</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Consumable section -->
+        <div id="consumableSection" class="hidden">
+            <div class="bg-white rounded-xl shadow-sm p-4 mb-6">
+                <div class="flex flex-col lg:flex-row gap-4 items-center">
+                    <input id="consumableFilterKeyword" type="text" placeholder="搜索名称/品牌/型号" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 w-full lg:w-96">
+                    <select id="consumableFilterCategory" class="px-4 py-2 border border-gray-300 rounded-lg w-full lg:w-auto">
+                        <option value="">全部类别</option>
+                        <option value="办公用品">办公用品</option>
+                        <option value="清洁用品">清洁用品</option>
+                        <option value="劳保用品">劳保用品</option>
+                        <option value="茶水间用品">茶水间用品</option>
+                        <option value="其他">其他</option>
+                    </select>
+                    <button id="consumableFilterReset" class="px-4 py-2 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50">清空</button>
+                    <button id="consumableCreateBtn" class="group relative overflow-hidden bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-lg hover:from-emerald-600 hover:to-emerald-700 transition-all duration-200 shadow-sm hover:shadow-md transform hover:-translate-y-0.5 px-4 py-2 text-sm">
+                        <div class="relative z-10 flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            <span>新增耗材</span>
+                        </div>
+                        <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="table-responsive">
+                    <table class="divide-y divide-gray-200 text-sm whitespace-nowrap min-w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">名称</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">类别</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">品牌</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">型号</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">单位</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">库存数量</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">安全库存</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="consumableTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+                <div class="px-3 py-2 border-t border-gray-200 flex flex-wrap gap-4 justify-between items-center text-sm text-gray-600">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span>共 <span id="consumableTotal">0</span> 条记录</span>
+                        <span>共 <span id="consumableTotalPages">1</span> 页</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="consumablePrevPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">上一页</button>
+                        <span>第 <span id="consumablePage">1</span> / <span id="consumableTotalPagesDisplay">1</span> 页</span>
+                        <button id="consumableNextPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">下一页</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span>跳至</span>
+                        <input id="consumableGotoPageInput" type="number" min="1" class="w-20 px-2 py-1 border border-gray-300 rounded" placeholder="页码">
+                        <button id="consumableGotoPageBtn" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50">跳转</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Fixed Asset Create/Edit Modal -->
+    <div id="fixedAssetModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="fixedAssetModalTitle" class="modal-title">新增行政固定资产</h3>
+                    <p class="modal-subtitle">维护行政固定资产信息</p>
+                </div>
+                <button id="fixedAssetModalClose" class="modal-close" aria-label="关闭">&#10005;</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-4">
+                    <div id="fixedFormFields" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Always visible: asset_no, category, name -->
+                        <div>
+                            <label class="form-label">资产编号</label>
+                            <input id="fixedAssetNo" type="text" class="form-input" placeholder="留空自动生成" />
+                        </div>
+                        <div>
+                            <label class="form-label">类别 *</label>
+                            <select id="fixedCategory" class="form-select">
+                                <option value="">请选择类别</option>
+                                <option value="furniture">办公家具</option>
+                                <option value="office_equipment">办公设备</option>
+                                <option value="appliance">家电</option>
+                                <option value="vehicle">车辆</option>
+                                <option value="transport">交通工具</option>
+                                <option value="decoration">装饰/绿化</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">名称 *</label>
+                            <input id="fixedName" type="text" class="form-input" placeholder="例如：升降办公桌" />
+                        </div>
+                        <!-- Conditional: brand (all except decoration) -->
+                        <div data-show-for="furniture,office_equipment,appliance,vehicle,transport">
+                            <label class="form-label">品牌</label>
+                            <input id="fixedBrand" type="text" class="form-input" placeholder="例如：震旦" />
+                        </div>
+                        <!-- Conditional: model (all except decoration) -->
+                        <div data-show-for="furniture,office_equipment,appliance,vehicle,transport">
+                            <label class="form-label">型号</label>
+                            <input id="fixedModel" type="text" class="form-input" placeholder="例如：JD-SG001" />
+                        </div>
+                        <!-- Conditional: color (furniture, appliance) -->
+                        <div data-show-for="furniture,appliance">
+                            <label class="form-label">颜色</label>
+                            <input id="fixedColor" type="text" class="form-input" placeholder="例如：白色" />
+                        </div>
+                        <!-- Conditional: size (furniture, decoration) -->
+                        <div data-show-for="furniture,decoration">
+                            <label class="form-label">尺寸</label>
+                            <input id="fixedSize" type="text" class="form-input" placeholder="例如：1200*600mm" />
+                        </div>
+                        <!-- Conditional: material (furniture, decoration) -->
+                        <div data-show-for="furniture,decoration">
+                            <label class="form-label">材质</label>
+                            <input type="text" id="fixedMaterial" class="form-input" placeholder="如实木、板材、金属">
+                        </div>
+                        <!-- Conditional: location_detail (furniture, decoration) -->
+                        <div data-show-for="furniture,decoration">
+                            <label class="form-label">具体位置</label>
+                            <input type="text" id="fixedLocationDetail" class="form-input" placeholder="如3楼A区302">
+                        </div>
+                        <!-- Conditional: sn (office_equipment, transport) -->
+                        <div data-show-for="office_equipment,transport">
+                            <label class="form-label">序列号</label>
+                            <input type="text" id="fixedSN" class="form-input" placeholder="SN序列号">
+                        </div>
+                        <!-- Conditional: warranty_end_date (office_equipment, transport) -->
+                        <div data-show-for="office_equipment,transport">
+                            <label class="form-label">质保到期日</label>
+                            <input type="date" id="fixedWarrantyEndDate" class="form-input">
+                        </div>
+                        <!-- Conditional: power_rating (appliance) -->
+                        <div data-show-for="appliance">
+                            <label class="form-label">功率</label>
+                            <input type="text" id="fixedPowerRating" class="form-input" placeholder="如1500W">
+                        </div>
+                        <!-- Conditional: warranty_end_date for appliance -->
+                        <div data-show-for="appliance">
+                            <label class="form-label">质保到期日</label>
+                            <input type="date" id="fixedWarrantyEndDateApp" class="form-input">
+                        </div>
+                        <!-- Conditional: plate_number (vehicle) -->
+                        <div data-show-for="vehicle">
+                            <label class="form-label">车牌号</label>
+                            <input type="text" id="fixedPlateNumber" class="form-input" placeholder="如京A12345">
+                        </div>
+                        <!-- Conditional: engine_no (vehicle) -->
+                        <div data-show-for="vehicle">
+                            <label class="form-label">发动机号</label>
+                            <input type="text" id="fixedEngineNo" class="form-input" placeholder="发动机号">
+                        </div>
+                        <!-- Conditional: insurance_date (vehicle) -->
+                        <div data-show-for="vehicle">
+                            <label class="form-label">保险到期日</label>
+                            <input type="date" id="fixedInsuranceDate" class="form-input">
+                        </div>
+                        <!-- Always visible: purchase_date, purchase_price, status -->
+                        <div>
+                            <label class="form-label">采购日期</label>
+                            <input id="fixedPurchaseDate" type="date" class="form-input" />
+                        </div>
+                        <div>
+                            <label class="form-label">采购价格</label>
+                            <input id="fixedPurchasePrice" type="number" step="0.01" min="0" class="form-input" placeholder="0.00" />
+                        </div>
+                        <div>
+                            <label class="form-label">状态</label>
+                            <select id="fixedStatus" class="form-select" disabled>
+                                <option value="idle">闲置</option>
+                                <option value="in_use">在用</option>
+                                <option value="maintenance">维修中</option>
+                                <option value="scrapped">已报废</option>
+                                <option value="disposed">已处置</option>
+                            </select>
+                            <p class="mt-1 text-xs text-gray-500">状态由下发、退回、维修和报废流程自动维护</p>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label">存放位置</label>
+                        <input id="fixedLocation" type="text" class="form-input" placeholder="例如：总部-3F-办公区A" />
+                    </div>
+                    <div>
+                        <label class="form-label">备注</label>
+                        <textarea id="fixedRemark" class="form-textarea" rows="2" placeholder="备注信息"></textarea>
+                    </div>
+
+                    <div id="fixedAssetModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="fixedAssetModalCancel" class="btn btn-secondary">取消</button>
+                <button id="fixedAssetModalSave" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Consumable Create/Edit Modal -->
+    <div id="consumableModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 id="consumableModalTitle" class="modal-title">新增行政耗材</h3>
+                    <p class="modal-subtitle">维护行政耗材基础信息</p>
+                </div>
+                <button id="consumableModalClose" class="modal-close" aria-label="关闭">&#10005;</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="form-label">类别 *</label>
+                            <input id="consumableCategory" type="text" class="form-input" placeholder="例如：办公用品" />
+                        </div>
+                        <div>
+                            <label class="form-label">名称 *</label>
+                            <input id="consumableName" type="text" class="form-input" placeholder="例如：A4打印纸" />
+                        </div>
+                        <div>
+                            <label class="form-label">品牌</label>
+                            <input id="consumableBrand" type="text" class="form-input" placeholder="例如：得力" />
+                        </div>
+                        <div>
+                            <label class="form-label">型号</label>
+                            <input id="consumableModel" type="text" class="form-input" placeholder="例如：80g" />
+                        </div>
+                        <div>
+                            <label class="form-label">单位</label>
+                            <input id="consumableUnit" type="text" class="form-input" placeholder="例如：箱/盒/个" />
+                        </div>
+                        <label class="flex items-center gap-2 text-sm text-gray-700">
+                            <input id="consumableReturnable" type="checkbox" class="rounded border-gray-300" />
+                            领用后可退回
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-gray-700">
+                            <input id="consumableRepairable" type="checkbox" class="rounded border-gray-300" />
+                            退回后可维修
+                        </label>
+                    </div>
+                    <div>
+                        <label class="form-label">描述</label>
+                        <textarea id="consumableDescription" class="form-textarea" rows="2" placeholder="耗材描述"></textarea>
+                    </div>
+                    <div id="consumableModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="consumableModalCancel" class="btn btn-secondary">取消</button>
+                <button id="consumableModalSave" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock Adjust Modal -->
+    <div id="stockAdjustModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-sm">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">调整库存</h3>
+                    <p class="modal-subtitle">输入正数增加，负数扣减</p>
+                </div>
+                <button id="stockAdjustModalClose" class="modal-close" aria-label="关闭">&#10005;</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-4">
+                    <div>
+                        <label class="form-label">调整数量</label>
+                        <input id="stockAdjustDelta" type="number" class="form-input" placeholder="例如：5 或 -2" />
+                    </div>
+                    <div>
+                        <label class="form-label">调整原因 *</label>
+                        <textarea id="stockAdjustRemark" class="form-textarea" rows="2"></textarea>
+                    </div>
+                    <div id="stockAdjustModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="stockAdjustModalCancel" class="btn btn-secondary">取消</button>
+                <button id="stockAdjustModalSave" class="btn btn-primary">确认调整</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fixed Asset Checkout Modal -->
+    <div id="fixedCheckoutModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-sm">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">固定资产领用</h3>
+                    <p class="modal-subtitle">选择领用人后确认</p>
+                </div>
+                <button id="fixedCheckoutModalClose" class="modal-close" aria-label="关闭">&#10005;</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-4">
+                    <div>
+                        <label class="form-label">领用人 *</label>
+                        <input id="fixedCheckoutUserSearch" type="text" class="form-input" placeholder="搜索姓名/账号" />
+                        <select id="fixedCheckoutUserSelect" class="form-select mt-2"></select>
+                    </div>
+                    <div>
+                        <label class="form-label">备注</label>
+                        <textarea id="fixedCheckoutRemark" class="form-textarea" rows="2"></textarea>
+                    </div>
+                    <div id="fixedCheckoutModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="fixedCheckoutModalCancel" class="btn btn-secondary">取消</button>
+                <button id="fixedCheckoutModalSubmit" class="btn btn-primary">确认领用</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Consumable Checkout Modal -->
+    <div id="consumableCheckoutModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-sm">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">耗材领用</h3>
+                    <p class="modal-subtitle">填写领用信息</p>
+                </div>
+                <button id="consumableCheckoutModalClose" class="modal-close" aria-label="关闭">&#10005;</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-4">
+                    <div>
+                        <label class="form-label">领用人 *</label>
+                        <input id="consumableCheckoutUserSearch" type="text" class="form-input" placeholder="搜索姓名/账号" />
+                        <select id="consumableCheckoutUserSelect" class="form-select mt-2"></select>
+                    </div>
+                    <div>
+                        <label class="form-label">领用数量 *</label>
+                        <input id="consumableCheckoutQty" type="number" min="1" class="form-input" placeholder="请输入数量" />
+                    </div>
+                    <div>
+                        <label class="form-label">备注</label>
+                        <textarea id="consumableCheckoutRemark" class="form-textarea" rows="2"></textarea>
+                    </div>
+                    <div id="consumableCheckoutModalError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="consumableCheckoutModalCancel" class="btn btn-secondary">取消</button>
+                <button id="consumableCheckoutModalSubmit" class="btn btn-primary">确认领用</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lifecycle Action Modal -->
+    <div id="adminLifecycleActionModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-sm">
+            <div class="modal-header">
+                <div>
+                    <h3 id="adminLifecycleActionTitle" class="modal-title">发起流程</h3>
+                    <p id="adminLifecycleActionSubtitle" class="modal-subtitle"></p>
+                </div>
+                <button id="adminLifecycleActionClose" class="modal-close" aria-label="关闭">&#10005;</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-4">
+                    <div id="adminActionUserWrap" class="hidden">
+                        <label class="form-label">退回人 *</label>
+                        <input id="adminActionUserSearch" class="form-input" placeholder="搜索姓名/账号" />
+                        <select id="adminActionUser" class="form-select mt-2"></select>
+                    </div>
+                    <div id="adminActionQuantityWrap" class="hidden">
+                        <label class="form-label">数量 *</label>
+                        <input id="adminActionQuantity" type="number" min="1" class="form-input" value="1" />
+                    </div>
+                    <div id="adminActionUnitPriceWrap" class="hidden">
+                        <label class="form-label">采购单价</label>
+                        <input id="adminActionUnitPrice" type="number" min="0" step="0.01" class="form-input" value="0" />
+                    </div>
+                    <div id="adminActionDispositionWrap" class="hidden">
+                        <label class="form-label">申请退回去向</label>
+                        <select id="adminActionDisposition" class="form-select">
+                            <option value="restock">完好，重新入库</option>
+                            <option value="repair">故障，转维修</option>
+                            <option value="scrap">损坏，转报废</option>
+                            <option value="missing">缺失登记</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label id="adminActionRemarkLabel" class="form-label">备注</label>
+                        <textarea id="adminActionRemark" class="form-textarea" rows="3"></textarea>
+                    </div>
+                    <div id="adminLifecycleActionError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="adminLifecycleActionCancel" class="btn btn-secondary">取消</button>
+                <button id="adminLifecycleActionSubmit" class="btn btn-primary">提交流程</button>
+            </div>
+        </div>
+    </div>
+
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

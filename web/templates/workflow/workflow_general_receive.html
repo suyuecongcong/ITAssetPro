@@ -1,0 +1,206 @@
+{{define "workflow_general_receive.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="workflow-general-receive" data-role="{{.role}}" data-roles="{{.roles_str}}" data-user-id="{{.user.ID}}">
+    {{template "_nav" .}}
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6"><a href="/workflow/pending" class="text-blue-600">&larr; 返回待办</a></div>
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h1 class="text-xl font-bold text-gray-800 mb-4">通用资产接收</h1>
+            <div class="mb-6 p-4 bg-blue-50 rounded-lg text-sm text-gray-600 space-y-1">
+                <p>流程编号: <span class="font-medium">{{.workflow.ID}}</span></p>
+                <p>发起人: <span class="font-medium">{{if .workflow.Initiator}}{{.workflow.Initiator.RealName}}{{end}}</span></p>
+            </div>
+
+            <!-- 步骤进度条 -->
+            <div class="mb-8">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <div class="flex items-center justify-center w-8 h-8 bg-emerald-600 text-white rounded-full text-sm font-medium">✓</div>
+                        <span class="ml-2 text-sm font-medium text-gray-800">采购申请</span>
+                    </div>
+                    <div class="flex-1 h-1 mx-4 bg-emerald-600"></div>
+                    <div class="flex items-center">
+                        <div class="flex items-center justify-center w-8 h-8 bg-blue-600 text-white rounded-full text-sm font-medium">2</div>
+                        <span class="ml-2 text-sm font-medium text-gray-800">资产接收</span>
+                    </div>
+                    <div class="flex-1 h-1 mx-4 bg-gray-200"></div>
+                    <div class="flex items-center">
+                        <div class="flex items-center justify-center w-8 h-8 bg-gray-200 text-gray-500 rounded-full text-sm font-medium">3</div>
+                        <span class="ml-2 text-sm font-medium text-gray-500">IT确认</span>
+                    </div>
+                    <div class="flex-1 h-1 mx-4 bg-gray-200"></div>
+                    <div class="flex items-center">
+                        <div class="flex items-center justify-center w-8 h-8 bg-gray-200 text-gray-500 rounded-full text-sm font-medium">4</div>
+                        <span class="ml-2 text-sm font-medium text-gray-500">采购报销</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 采购信息区（只读） -->
+            <div class="mb-6 border border-gray-200 rounded-xl p-4 bg-gray-50">
+                <h2 class="text-lg font-semibold text-gray-800 mb-3">采购信息</h2>
+                <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700">
+                    <div>
+                        <dt class="text-gray-500 mb-1">合同名称</dt>
+                        <dd class="font-medium">{{if .workflow.FormData.contract_name}}{{.workflow.FormData.contract_name}}{{else}}-{{end}}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">合同编号</dt>
+                        <dd class="font-medium">{{if .workflow.FormData.contract_no}}{{.workflow.FormData.contract_no}}{{else}}-{{end}}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">供应商</dt>
+                        <dd class="font-medium">{{if .workflow.FormData.supplier}}{{.workflow.FormData.supplier}}{{else}}-{{end}}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">联系人</dt>
+                        <dd class="font-medium">{{if .workflow.FormData.supplier_contact}}{{.workflow.FormData.supplier_contact}}{{else}}-{{end}}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500 mb-1">电话</dt>
+                        <dd class="font-medium">{{if .workflow.FormData.supplier_phone}}{{.workflow.FormData.supplier_phone}}{{else}}-{{end}}</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <!-- 通用资产清单表格（只读） -->
+            <div class="mb-6 border border-gray-200 rounded-xl p-4 bg-gray-50">
+                <h2 class="text-lg font-semibold text-gray-800 mb-3">通用资产清单</h2>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-50 text-gray-600">
+                            <tr>
+                                <th class="px-4 py-2 text-left">类别</th>
+                                <th class="px-4 py-2 text-left">名称</th>
+                                <th class="px-4 py-2 text-left">品牌</th>
+                                <th class="px-4 py-2 text-left">型号</th>
+                                <th class="px-4 py-2 text-center">数量</th>
+                                <th class="px-4 py-2 text-right">单价</th>
+                                <th class="px-4 py-2 text-left">备注</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 bg-white">
+                            {{if .workflow.FormData.asset_list}}
+                                {{range .workflow.FormData.asset_list}}
+                                <tr>
+                                    <td class="px-4 py-2">{{if .category}}{{.category}}{{else}}-{{end}}</td>
+                                    <td class="px-4 py-2 font-medium">{{if .name}}{{.name}}{{else}}-{{end}}</td>
+                                    <td class="px-4 py-2">{{if .brand}}{{.brand}}{{else}}-{{end}}</td>
+                                    <td class="px-4 py-2">{{if .model}}{{.model}}{{else}}-{{end}}</td>
+                                    <td class="px-4 py-2 text-center">{{if .quantity}}{{.quantity}}{{else}}0{{end}}</td>
+                                    <td class="px-4 py-2 text-right">{{if .price}}{{.price}}{{else}}-{{end}}</td>
+                                    <td class="px-4 py-2 text-gray-500">{{if .remark}}{{.remark}}{{else}}-{{end}}</td>
+                                </tr>
+                                {{end}}
+                            {{else}}
+                                <tr><td colspan="7" class="px-4 py-4 text-center text-gray-400">暂无资产清单</td></tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 处理区域 -->
+            <form id="generalReceiveForm" data-workflow-id="{{.workflow.ID}}">
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">处理意见</label>
+                    <textarea id="generalReceiveComment" name="comment" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="请输入处理意见">{{if .workflow.Comment}}{{.workflow.Comment}}{{end}}</textarea>
+                </div>
+                <div id="generalReceiveError" class="hidden mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm"></div>
+                <div id="generalReceiveSuccess" class="hidden mb-4 p-3 bg-green-100 text-green-700 rounded-lg text-sm"></div>
+                <div class="flex justify-end gap-4">
+                    <button id="generalReceiveReject" type="button" class="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">拒绝</button>
+                    <button id="generalReceiveSubmit" type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">确认接收</button>
+                </div>
+            </form>
+        </div>
+    </main>
+    {{template "_scripts" .}}
+    <script>
+        (function() {
+            const form = document.getElementById('generalReceiveForm');
+            const workflowId = form.getAttribute('data-workflow-id');
+            const submitBtn = document.getElementById('generalReceiveSubmit');
+            const rejectBtn = document.getElementById('generalReceiveReject');
+            const errorDiv = document.getElementById('generalReceiveError');
+            const successDiv = document.getElementById('generalReceiveSuccess');
+
+            function showError(msg) {
+                errorDiv.textContent = msg;
+                errorDiv.classList.remove('hidden');
+                successDiv.classList.add('hidden');
+            }
+
+            function showSuccess(msg) {
+                successDiv.textContent = msg;
+                successDiv.classList.remove('hidden');
+                errorDiv.classList.add('hidden');
+            }
+
+            function hideMessages() {
+                errorDiv.classList.add('hidden');
+                successDiv.classList.add('hidden');
+            }
+
+            async function handleSubmit(approved) {
+                hideMessages();
+                submitBtn.disabled = true;
+                rejectBtn.disabled = true;
+
+                const formData = new FormData(form);
+                const data = {
+                    approved: approved,
+                    comment: formData.get('comment') || ''
+                };
+
+                try {
+                    const response = await fetch(`/api/workflow/${workflowId}/handle`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(data)
+                    });
+
+                    const result = await response.json();
+
+                    if (response.ok && result.success) {
+                        showSuccess(result.message || '处理成功');
+                        setTimeout(() => {
+                            window.location.href = '/workflow/pending';
+                        }, 1500);
+                    } else {
+                        showError(result.message || '处理失败，请重试');
+                        submitBtn.disabled = false;
+                        rejectBtn.disabled = false;
+                    }
+                } catch (error) {
+                    console.error('提交失败:', error);
+                    showError('网络错误，请重试');
+                    submitBtn.disabled = false;
+                    rejectBtn.disabled = false;
+                }
+            }
+
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                handleSubmit(true);
+            });
+
+            rejectBtn.addEventListener('click', function() {
+                if (confirm('确认拒绝此流程？')) {
+                    handleSubmit(false);
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
+{{end}}

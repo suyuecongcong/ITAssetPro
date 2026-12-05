@@ -1,0 +1,50 @@
+{{define "assets_receive_confirm.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-8" data-page="asset-receive-confirm">
+    <main class="w-full max-w-2xl">
+        <div class="bg-white rounded-2xl shadow-sm p-8">
+            <h1 class="text-2xl font-bold text-gray-800 mb-2">资产领用确认</h1>
+            <p class="text-base text-gray-600 mb-8">请确认是否领用该资产（有效期至 {{.expires_at}}）。</p>
+
+            <div class="mb-8 rounded-xl border border-gray-200 p-5 space-y-3 text-base text-gray-700">
+                <div class="flex justify-between gap-3">
+                    <span class="text-gray-500">资产编号</span>
+                    <span class="font-medium">{{.asset.AssetNo}}</span>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <span class="text-gray-500">资产名称</span>
+                    <span class="font-medium">{{.asset.Name}}</span>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <span class="text-gray-500">品牌型号</span>
+                    <span class="font-medium">{{.asset.Brand}} {{.asset.Model}}</span>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <span class="text-gray-500">存放位置</span>
+                    <span class="font-medium">{{.asset.PendingLocation}}</span>
+                </div>
+            </div>
+
+            <div class="flex gap-4">
+                <form class="flex-1" method="post" action="{{.confirm_url}}">
+                    <button type="submit" class="w-full px-5 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 text-base font-medium">确认</button>
+                </form>
+                <form class="flex-1" method="post" action="{{.cancel_url}}">
+                    <button type="submit" class="w-full px-5 py-3 border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 text-base font-medium">取消</button>
+                </form>
+            </div>
+
+            <div class="mt-8 text-xs text-gray-500">事件ID：{{.event_id}}</div>
+        </div>
+    </main>
+
+</body>
+</html>
+{{end}}

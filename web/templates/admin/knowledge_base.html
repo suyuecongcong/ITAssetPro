@@ -1,0 +1,585 @@
+{{define "admin_knowledge_base.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-50 min-h-screen" data-page="admin-knowledge-base" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <!-- 页面标题 -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 px-6 py-4 mb-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">系统配置</h1>
+                    <p class="text-sm text-gray-500 mt-1">管理知识库和AI服务配置</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 配置选项卡 -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 mb-6">
+            <div class="border-b border-gray-100">
+                <nav class="flex space-x-8 px-6" aria-label="Tabs">
+                    <button type="button" data-tab="knowledge" class="tab-button border-b-2 border-blue-500 text-blue-600 py-4 px-1 text-sm font-medium">
+                        知识库管理
+                    </button>
+                    <button type="button" data-tab="ai-config" class="tab-button border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 py-4 px-1 text-sm font-medium">
+                        AI配置
+                    </button>
+                    <button type="button" data-tab="tools" class="tab-button border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 py-4 px-1 text-sm font-medium">
+                        工具API
+                    </button>
+                    <button type="button" data-tab="vector-db" class="tab-button border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 py-4 px-1 text-sm font-medium">
+                        向量数据库
+                    </button>
+                </nav>
+            </div>
+
+            <!-- 知识库管理面板 -->
+            <div id="knowledge-panel" class="tab-panel p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h2 class="text-lg font-semibold text-gray-900">知识库管理</h2>
+                        <p class="text-sm text-gray-500 mt-1">用于补充资产流程、常见问题、制度说明等内容</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button id="knowledgeRefreshBtn" class="px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors">
+                            刷新向量
+                        </button>
+                        <button id="knowledgeFormReset" class="px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors">
+                            新增条目
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- 新增/编辑表单 -->
+                    <div class="bg-gray-50 rounded-xl p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 id="knowledgeFormTitle" class="text-base font-semibold text-gray-900">新增知识条目</h3>
+                            <span id="knowledgeFormBadge" class="hidden text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">编辑模式</span>
+                        </div>
+                        <form id="knowledgeForm" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">标题 *</label>
+                                <input id="knowledgeTitle" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required placeholder="例如：资产报废流程">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">标签</label>
+                                <input id="knowledgeTags" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="多个标签用英文逗号分隔">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">内容 *</label>
+                                <textarea id="knowledgeContent" rows="6" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none" required placeholder="请输入知识内容"></textarea>
+                            </div>
+                            <div id="knowledgeFormError" class="hidden p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"></div>
+                            <div id="knowledgeFormSuccess" class="hidden p-3 rounded-lg bg-green-50 border border-green-200 text-sm text-green-700"></div>
+                            <div class="flex gap-3">
+                                <button id="knowledgeFormSubmit" type="submit" class="flex-1 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
+                                    保存
+                                </button>
+                                <button id="knowledgeFormCancel" type="button" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">
+                                    重置
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- 知识条目列表 -->
+                    <div class="lg:col-span-2">
+                        <div class="bg-gray-50 rounded-xl p-4 mb-4">
+                            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                <div>
+                                    <h3 class="text-base font-semibold text-gray-900">知识条目</h3>
+                                    <p class="text-sm text-gray-500">当前共有 <span id="knowledgeCount">0</span> 条</p>
+                                </div>
+                                <div class="flex gap-2">
+                                    <input id="knowledgeSearch" type="text" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="搜索标题/内容/标签">
+                                    <button id="knowledgeSearchBtn" class="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors">
+                                        搜索
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-xl border border-gray-100 overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">标题</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">标签</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">更新时间</th>
+                                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="knowledgeTableBody" class="bg-white divide-y divide-gray-200">
+                                        <tr>
+                                            <td colspan="4" class="px-4 py-8 text-center text-gray-500 text-sm">正在加载...</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI 工具治理面板 -->
+            <div id="tools-panel" class="tab-panel hidden p-4 sm:p-6">
+                <div class="flex flex-col gap-4 border-b border-gray-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
+                    <div>
+                        <h2 class="text-lg font-semibold text-gray-900">AI 工具治理</h2>
+                        <p class="mt-1 text-sm text-gray-500">审核不可变工具版本，并控制实时发现与写操作</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-4">
+                        <label class="flex items-center gap-2 text-sm text-gray-700"><input id="aiToolReadEnabled" type="checkbox" class="h-4 w-4 border-gray-300 text-blue-600">全局读取</label>
+                        <label class="flex items-center gap-2 text-sm font-medium text-gray-900"><input id="aiToolWriteEnabled" type="checkbox" class="h-4 w-4 border-gray-300 text-red-600">全局写入</label>
+                        <label class="text-sm text-gray-700" for="aiToolStatusFilter">审核状态</label>
+                        <select id="aiToolStatusFilter" class="border border-gray-300 px-3 py-2 text-sm">
+                            <option value="">全部</option><option value="pending_review">待审核</option><option value="approved">已批准</option><option value="rejected">已拒绝</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex gap-1 border-b border-gray-200" role="tablist" aria-label="AI 工具管理视图">
+                    <button id="aiToolGovernanceViewButton" type="button" role="tab" aria-controls="aiToolGovernanceView" aria-selected="true" class="border-b-2 border-blue-600 px-4 py-2 text-sm font-medium text-gray-900">工具审核</button>
+                    <button id="aiToolAuditViewButton" type="button" role="tab" aria-controls="aiToolAuditView" aria-selected="false" class="border-b-2 border-transparent px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900">AI 审计</button>
+                </div>
+
+                <div id="aiToolGovernanceView" role="tabpanel" aria-labelledby="aiToolGovernanceViewButton">
+                    <div class="mt-5 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
+                        <div id="aiToolGovernanceList" aria-live="polite"><p class="py-10 text-center text-sm text-gray-500">正在加载...</p></div>
+                        <aside class="border-l-0 border-gray-200 xl:border-l xl:pl-6">
+                            <h3 class="text-sm font-semibold text-gray-900">新建候选版本</h3>
+                            <form id="aiToolVersionForm" class="mt-3 space-y-3"></form>
+                            <p class="mt-4 border-t border-gray-200 pt-4 text-xs text-gray-500">旧工具信息仅用于迁移核对，不作为 AI 执行配置。</p>
+                        </aside>
+                    </div>
+                    <p id="aiToolGovernanceStatus" class="mt-3 text-sm text-gray-700" role="status" aria-live="polite"></p>
+                </div>
+
+                <div id="aiToolAuditView" role="tabpanel" aria-labelledby="aiToolAuditViewButton" class="hidden pt-5">
+                    <h3 class="text-base font-semibold text-gray-900">AI 审计</h3>
+                    <form id="aiToolAuditFilters" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+                        <input name="user_id" inputmode="numeric" class="border border-gray-300 px-3 py-2 text-sm" placeholder="用户 ID">
+                        <input name="tool" class="border border-gray-300 px-3 py-2 text-sm" placeholder="工具">
+                        <select name="action" class="border border-gray-300 px-3 py-2 text-sm"><option value="">全部动作</option><option value="read">读取</option><option value="write">写入</option></select>
+                        <input name="resource" class="border border-gray-300 px-3 py-2 text-sm" placeholder="资源类型或 ID">
+                        <input name="result" class="border border-gray-300 px-3 py-2 text-sm" placeholder="结果">
+                        <input name="from" type="datetime-local" class="border border-gray-300 px-3 py-2 text-sm" aria-label="开始时间">
+                        <div class="flex gap-2">
+                            <input name="to" type="datetime-local" class="min-w-0 flex-1 border border-gray-300 px-3 py-2 text-sm" aria-label="结束时间">
+                            <button type="submit" class="h-10 w-10 border border-gray-300 text-gray-700 hover:bg-gray-50" title="筛选审计" aria-label="筛选审计"><span class="text-lg leading-none" aria-hidden="true">⌕</span></button>
+                        </div>
+                    </form>
+                    <p id="aiToolAuditStatus" class="mt-3 text-sm text-red-700" role="status" aria-live="polite"></p>
+                    <div id="aiToolAuditList" class="mt-3" aria-live="polite"></div>
+                </div>
+            </div>
+
+            <!-- AI配置面板 -->
+            <div id="ai-config-panel" class="tab-panel hidden p-6">
+                <div class="mb-6">
+                    <h2 class="text-lg font-semibold text-gray-900 mb-2">AI服务配置</h2>
+                    <p class="text-sm text-gray-500">配置三个独立的 OpenAI 兼容接口，每个可使用不同的服务地址和模型</p>
+                </div>
+
+                <form id="aiConfigForm" class="space-y-6">
+                    <!-- 大语言模型 (LLM) -->
+                    <div class="bg-gray-50 rounded-xl p-5 border border-gray-200">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-base font-semibold text-gray-900">大语言模型 (LLM)</h3>
+                                <p class="text-xs text-gray-500 mt-1">用于对话生成和回答用户问题，必须配置</p>
+                            </div>
+                            <button type="button" data-test-type="llm" class="ai-test-btn px-3 py-1.5 border border-gray-300 text-gray-700 text-xs font-medium rounded-lg hover:bg-white transition-colors">测试连接</button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Base URL *</label>
+                                <input id="aiLlmBaseUrl" type="url" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required placeholder="http://127.0.0.1:11434/v1">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">API Key</label>
+                                <input id="aiLlmApiKey" type="password" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="sk-...">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">模型 *</label>
+                                <input id="aiLlmModel" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required placeholder="gpt-4o-mini">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 意图AI (Intent) -->
+                    <div class="bg-gray-50 rounded-xl p-5 border border-gray-200">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-base font-semibold text-gray-900">意图AI (Intent)</h3>
+                                <p class="text-xs text-gray-500 mt-1">用于意图解析、关键词提取和工具调用，留空则不开启</p>
+                            </div>
+                            <button type="button" data-test-type="intent" class="ai-test-btn px-3 py-1.5 border border-gray-300 text-gray-700 text-xs font-medium rounded-lg hover:bg-white transition-colors">测试连接</button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Base URL</label>
+                                <input id="aiIntentBaseUrl" type="url" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="http://127.0.0.1:11434/v1">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">API Key</label>
+                                <input id="aiIntentApiKey" type="password" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="sk-...">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">模型</label>
+                                <input id="aiIntentModel" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="qwen3:0.6b">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 向量AI (Vector/Embedding) -->
+                    <div class="bg-gray-50 rounded-xl p-5 border border-gray-200">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-base font-semibold text-gray-900">向量AI (Embedding)</h3>
+                                <p class="text-xs text-gray-500 mt-1">用于文本嵌入向量化，嵌入模式为 API 时需要配置</p>
+                            </div>
+                            <button type="button" data-test-type="vector" class="ai-test-btn px-3 py-1.5 border border-gray-300 text-gray-700 text-xs font-medium rounded-lg hover:bg-white transition-colors">测试连接</button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Base URL</label>
+                                <input id="aiVectorBaseUrl" type="url" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="http://127.0.0.1:11434/v1">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">API Key</label>
+                                <input id="aiVectorApiKey" type="password" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="sk-...">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">模型</label>
+                                <input id="aiVectorModel" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="text-embedding-3-small">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 共享设置 -->
+                    <div class="bg-gray-50 rounded-xl p-5 border border-gray-200">
+                        <h3 class="text-base font-semibold text-gray-900 mb-4">通用设置</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">嵌入模式</label>
+                                <select id="aiEmbeddingType" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="local">本地嵌入（无需API）</option>
+                                    <option value="api">API嵌入（使用向量AI接口）</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">请求超时（秒）</label>
+                                <input id="aiTimeout" type="number" min="1" max="600" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="15">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">最大上下文数量</label>
+                                <input id="aiMaxContext" type="number" min="1" max="20" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="6">
+                            </div>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="flex items-center">
+                                <input id="aiEnableVector" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                                <label for="aiEnableVector" class="ml-2 block text-sm text-gray-700">启用向量检索（RAG）</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input id="aiAllowAllData" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                                <label for="aiAllowAllData" class="ml-2 block text-sm text-gray-700">允许AI访问所有资产数据（忽略用户权限）</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="aiConfigError" class="hidden p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"></div>
+                    <div id="aiConfigSuccess" class="hidden p-3 rounded-lg bg-green-50 border border-green-200 text-sm text-green-700"></div>
+
+                    <div class="flex gap-3">
+                        <button id="aiConfigSave" type="submit" class="px-6 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
+                            保存配置
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 向量数据库面板 -->
+            <div id="vector-db-panel" class="tab-panel hidden p-6">
+                <div class="mb-6">
+                    <h2 class="text-lg font-semibold text-gray-900 mb-2">向量数据库管理</h2>
+                    <p class="text-sm text-gray-500">本地 chromem-go 向量数据库，数据存储在 data/chromem_db 目录</p>
+                </div>
+
+                <!-- 状态卡片 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-gray-50 rounded-xl p-4">
+                        <div class="text-xs text-gray-500 mb-1">数据库状态</div>
+                        <div id="vectorDbStatus" class="text-lg font-semibold text-gray-900">加载中...</div>
+                    </div>
+                    <div class="bg-gray-50 rounded-xl p-4">
+                        <div class="text-xs text-gray-500 mb-1">存储路径</div>
+                        <div id="vectorDbPath" class="text-sm font-medium text-gray-700 truncate">-</div>
+                    </div>
+                    <div class="bg-gray-50 rounded-xl p-4">
+                        <div class="text-xs text-gray-500 mb-1">总文档数</div>
+                        <div id="vectorDbTotal" class="text-lg font-semibold text-gray-900">0</div>
+                    </div>
+                </div>
+
+                <!-- 集合详情 -->
+                <div class="bg-gray-50 rounded-xl p-4 mb-6">
+                    <h3 class="text-sm font-semibold text-gray-900 mb-3">集合文档数量</h3>
+                    <div id="vectorDbCollections" class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                        <button type="button" data-collection="knowledge_base" data-label="知识库" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-blue-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">知识库</div>
+                            <div id="col-knowledge_base" class="text-lg font-bold text-blue-600">0</div>
+                        </button>
+                        <button type="button" data-collection="tool_definitions" data-label="工具API" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-cyan-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">工具API</div>
+                            <div id="col-tool_definitions" class="text-lg font-bold text-cyan-600">0</div>
+                        </button>
+                        <button type="button" data-collection="assets" data-label="资产" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-green-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">资产</div>
+                            <div id="col-assets" class="text-lg font-bold text-green-600">0</div>
+                        </button>
+                        <button type="button" data-collection="asset_flows" data-label="流转" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-yellow-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">流转</div>
+                            <div id="col-asset_flows" class="text-lg font-bold text-yellow-600">0</div>
+                        </button>
+                        <button type="button" data-collection="repairs" data-label="维修" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-orange-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">维修</div>
+                            <div id="col-repairs" class="text-lg font-bold text-orange-600">0</div>
+                        </button>
+                        <button type="button" data-collection="app_logs" data-label="运行日志" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-purple-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">运行日志</div>
+                            <div id="col-app_logs" class="text-lg font-bold text-purple-600">0</div>
+                        </button>
+                        <button type="button" data-collection="operation_logs" data-label="操作日志" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-indigo-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">操作日志</div>
+                            <div id="col-operation_logs" class="text-lg font-bold text-indigo-600">0</div>
+                        </button>
+                        <button type="button" data-collection="notification_logs" data-label="消息队列" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-emerald-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">消息队列</div>
+                            <div id="col-notification_logs" class="text-lg font-bold text-emerald-600">0</div>
+                        </button>
+                        <button type="button" data-collection="inventory_records" data-label="盘点记录" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-cyan-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">盘点记录</div>
+                            <div id="col-inventory_records" class="text-lg font-bold text-cyan-600">0</div>
+                        </button>
+                        <button type="button" data-collection="suppliers" data-label="供应商" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-amber-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">供应商</div>
+                            <div id="col-suppliers" class="text-lg font-bold text-amber-600">0</div>
+                        </button>
+                        <button type="button" data-collection="departments" data-label="部门" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-slate-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">部门</div>
+                            <div id="col-departments" class="text-lg font-bold text-slate-600">0</div>
+                        </button>
+                        <button type="button" data-collection="users" data-label="用户" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-lime-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">用户</div>
+                            <div id="col-users" class="text-lg font-bold text-lime-600">0</div>
+                        </button>
+                        <button type="button" data-collection="user_roles" data-label="用户角色" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-lime-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">用户角色</div>
+                            <div id="col-user_roles" class="text-lg font-bold text-lime-600">0</div>
+                        </button>
+                        <button type="button" data-collection="asset_categories" data-label="资产分类" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-sky-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">资产分类</div>
+                            <div id="col-asset_categories" class="text-lg font-bold text-sky-600">0</div>
+                        </button>
+                        <button type="button" data-collection="app_settings" data-label="系统配置" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-sky-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">系统配置</div>
+                            <div id="col-app_settings" class="text-lg font-bold text-sky-600">0</div>
+                        </button>
+                        <button type="button" data-collection="workflows" data-label="流程实例" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-fuchsia-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">流程实例</div>
+                            <div id="col-workflows" class="text-lg font-bold text-fuchsia-600">0</div>
+                        </button>
+                        <button type="button" data-collection="workflow_steps" data-label="流程步骤" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-fuchsia-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">流程步骤</div>
+                            <div id="col-workflow_steps" class="text-lg font-bold text-fuchsia-600">0</div>
+                        </button>
+                        <button type="button" data-collection="workflow_templates" data-label="流程模板" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-fuchsia-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">流程模板</div>
+                            <div id="col-workflow_templates" class="text-lg font-bold text-fuchsia-600">0</div>
+                        </button>
+                        <button type="button" data-collection="asset_snapshots" data-label="资产快照" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-teal-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">资产快照</div>
+                            <div id="col-asset_snapshots" class="text-lg font-bold text-teal-600">0</div>
+                        </button>
+                        <button type="button" data-collection="asset_receive_events" data-label="领用事件" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-teal-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">领用事件</div>
+                            <div id="col-asset_receive_events" class="text-lg font-bold text-teal-600">0</div>
+                        </button>
+                        <button type="button" data-collection="asset_receive_batch_events" data-label="批量领用" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-teal-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">批量领用</div>
+                            <div id="col-asset_receive_batch_events" class="text-lg font-bold text-teal-600">0</div>
+                        </button>
+                        <button type="button" data-collection="wecom_sync_logs" data-label="企微同步日志" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-blue-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">企微同步</div>
+                            <div id="col-wecom_sync_logs" class="text-lg font-bold text-blue-600">0</div>
+                        </button>
+                        <button type="button" data-collection="wx_users" data-label="企微用户" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-blue-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">企微用户</div>
+                            <div id="col-wx_users" class="text-lg font-bold text-blue-600">0</div>
+                        </button>
+                        <button type="button" data-collection="wx_messages" data-label="企微消息" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-blue-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">企微消息</div>
+                            <div id="col-wx_messages" class="text-lg font-bold text-blue-600">0</div>
+                        </button>
+                        <button type="button" data-collection="todo_notification_settings" data-label="待办设置" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-pink-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">待办设置</div>
+                            <div id="col-todo_notification_settings" class="text-lg font-bold text-pink-600">0</div>
+                        </button>
+                        <button type="button" data-collection="inventory_tasks" data-label="盘点任务" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-cyan-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">盘点任务</div>
+                            <div id="col-inventory_tasks" class="text-lg font-bold text-cyan-600">0</div>
+                        </button>
+                        <button type="button" data-collection="session_tokens" data-label="登录会话" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-gray-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">登录会话</div>
+                            <div id="col-session_tokens" class="text-lg font-bold text-gray-600">0</div>
+                        </button>
+                        <button type="button" data-collection="department_manager_assignments" data-label="部门负责人" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-gray-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">部门负责人</div>
+                            <div id="col-department_manager_assignments" class="text-lg font-bold text-gray-600">0</div>
+                        </button>
+                        <button type="button" data-collection="department_it_engineer_assignments" data-label="部门IT工程师" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-gray-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">部门IT工程师</div>
+                            <div id="col-department_it_engineer_assignments" class="text-lg font-bold text-gray-600">0</div>
+                        </button>
+                        <button type="button" data-collection="vector_documents" data-label="向量文档" class="vector-collection-card bg-white rounded-lg p-3 text-center border border-gray-200 hover:border-gray-300 hover:shadow-sm transition">
+                            <div class="text-xs text-gray-500">向量文档</div>
+                            <div id="col-vector_documents" class="text-lg font-bold text-gray-600">0</div>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="vectorCollectionModal" class="fixed inset-0 z-50 hidden">
+                    <div class="absolute inset-0 bg-black/40" data-modal-overlay></div>
+                    <div class="relative w-full max-w-4xl mx-auto mt-16 mb-8 bg-white rounded-xl shadow-lg border border-gray-200 max-h-[85vh] flex flex-col">
+                        <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
+                            <div>
+                                <h3 id="vectorCollectionTitle" class="text-lg font-semibold text-gray-900">集合详情</h3>
+                                <p id="vectorCollectionSubtitle" class="text-xs text-gray-500 mt-1">向量数据库检索结果</p>
+                            </div>
+                            <button id="vectorCollectionClose" type="button" class="text-gray-400 hover:text-gray-700">关闭</button>
+                        </div>
+                        <div class="px-5 py-4 border-b border-gray-100 flex flex-col sm:flex-row gap-3 sm:items-center flex-shrink-0">
+                            <input id="vectorCollectionQuery" type="text" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="输入关键词检索该集合">
+                            <button id="vectorCollectionSearch" type="button" class="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700">检索</button>
+                        </div>
+                        <div id="vectorCollectionList" class="flex-1 overflow-y-auto px-5 py-4 space-y-3 text-sm">
+                            <div class="text-gray-500 text-center py-6">选择集合后加载数据...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- 同步设置 -->
+                    <div class="bg-gray-50 rounded-xl p-5 flex flex-col max-h-[600px] overflow-y-auto">
+                        <h3 class="text-base font-semibold text-gray-900 mb-4">定时同步设置</h3>
+                        <form id="vectorSyncForm" class="space-y-4 flex-1">
+                            <div class="flex items-center">
+                                <input id="vectorSyncEnabled" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                                <label for="vectorSyncEnabled" class="ml-2 block text-sm text-gray-700">启用定时同步</label>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">同步模式</label>
+                                <select id="vectorSyncMode" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="interval">定时间隔</option>
+                                    <option value="daily">每日定时</option>
+                                </select>
+                            </div>
+                            <div id="vectorSyncIntervalGroup">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">同步间隔（分钟）</label>
+                                <input id="vectorSyncInterval" type="number" min="5" max="1440" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="30">
+                            </div>
+                            <div id="vectorSyncDailyGroup" class="hidden">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">每日执行时间</label>
+                                <input id="vectorSyncDailyTime" type="time" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" value="02:00">
+                            </div>
+                            <div class="space-y-2">
+                                <p class="text-sm font-medium text-gray-700">同步内容</p>
+                                <div class="flex items-center"><input id="syncAssets" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncAssets" class="ml-2 text-sm text-gray-700">资产数据</label></div>
+                                <div class="flex items-center"><input id="syncFlows" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncFlows" class="ml-2 text-sm text-gray-700">流转记录</label></div>
+                                <div class="flex items-center"><input id="syncRepairs" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncRepairs" class="ml-2 text-sm text-gray-700">维修记录</label></div>
+                                <div class="flex items-center"><input id="syncKnowledge" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncKnowledge" class="ml-2 text-sm text-gray-700">知识库</label></div>
+                                <div class="flex items-center"><input id="syncLogs" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncLogs" class="ml-2 text-sm text-gray-700">运行日志</label></div>
+                                <div class="flex items-center"><input id="syncOperationLogs" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncOperationLogs" class="ml-2 text-sm text-gray-700">操作日志</label></div>
+                                <div class="flex items-center"><input id="syncMessageQueue" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncMessageQueue" class="ml-2 text-sm text-gray-700">消息队列</label></div>
+                                <div class="flex items-center"><input id="syncInventory" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncInventory" class="ml-2 text-sm text-gray-700">盘点记录</label></div>
+                                <div class="flex items-center"><input id="syncInventoryTasks" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncInventoryTasks" class="ml-2 text-sm text-gray-700">盘点任务</label></div>
+                                <div class="flex items-center"><input id="syncToolDefs" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncToolDefs" class="ml-2 text-sm text-gray-700">工具定义</label></div>
+                                <div class="flex items-center"><input id="syncAppSettings" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncAppSettings" class="ml-2 text-sm text-gray-700">系统配置</label></div>
+                                <div class="flex items-center"><input id="syncSuppliers" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncSuppliers" class="ml-2 text-sm text-gray-700">供应商</label></div>
+                                <div class="flex items-center"><input id="syncDepartments" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncDepartments" class="ml-2 text-sm text-gray-700">部门</label></div>
+                                <div class="flex items-center"><input id="syncUsers" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncUsers" class="ml-2 text-sm text-gray-700">用户</label></div>
+                                <div class="flex items-center"><input id="syncUserRoles" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncUserRoles" class="ml-2 text-sm text-gray-700">用户角色</label></div>
+                                <div class="flex items-center"><input id="syncAssetCategories" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncAssetCategories" class="ml-2 text-sm text-gray-700">资产分类</label></div>
+                                <div class="flex items-center"><input id="syncWorkflows" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncWorkflows" class="ml-2 text-sm text-gray-700">流程实例</label></div>
+                                <div class="flex items-center"><input id="syncWorkflowSteps" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncWorkflowSteps" class="ml-2 text-sm text-gray-700">流程步骤</label></div>
+                                <div class="flex items-center"><input id="syncWorkflowTemplates" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncWorkflowTemplates" class="ml-2 text-sm text-gray-700">流程模板</label></div>
+                                <div class="flex items-center"><input id="syncAssetSnapshots" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncAssetSnapshots" class="ml-2 text-sm text-gray-700">资产快照</label></div>
+                                <div class="flex items-center"><input id="syncReceiveEvents" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncReceiveEvents" class="ml-2 text-sm text-gray-700">领用事件</label></div>
+                                <div class="flex items-center"><input id="syncReceiveBatches" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncReceiveBatches" class="ml-2 text-sm text-gray-700">批量领用</label></div>
+                                <div class="flex items-center"><input id="syncWecomSyncLogs" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncWecomSyncLogs" class="ml-2 text-sm text-gray-700">企微同步日志</label></div>
+                                <div class="flex items-center"><input id="syncWxUsers" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncWxUsers" class="ml-2 text-sm text-gray-700">企微用户</label></div>
+                                <div class="flex items-center"><input id="syncWxMessages" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncWxMessages" class="ml-2 text-sm text-gray-700">企微消息</label></div>
+                                <div class="flex items-center"><input id="syncTodoSettings" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncTodoSettings" class="ml-2 text-sm text-gray-700">待办设置</label></div>
+                                <div class="flex items-center"><input id="syncSessionTokens" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncSessionTokens" class="ml-2 text-sm text-gray-700">登录会话</label></div>
+                                <div class="flex items-center"><input id="syncDeptManagers" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncDeptManagers" class="ml-2 text-sm text-gray-700">部门负责人</label></div>
+                                <div class="flex items-center"><input id="syncDeptITEngineers" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncDeptITEngineers" class="ml-2 text-sm text-gray-700">部门IT工程师</label></div>
+                                <div class="flex items-center"><input id="syncVectorDocuments" type="checkbox" checked class="h-4 w-4 text-blue-600 border-gray-300 rounded"><label for="syncVectorDocuments" class="ml-2 text-sm text-gray-700">向量文档</label></div>
+                            </div>
+                            <div id="vectorSyncError" class="hidden p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"></div>
+                            <div id="vectorSyncSuccess" class="hidden p-3 rounded-lg bg-green-50 border border-green-200 text-sm text-green-700"></div>
+                            <div class="flex gap-3">
+                                <button id="vectorSyncSave" type="submit" class="flex-1 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">保存设置</button>
+                                <button id="vectorSyncTrigger" type="button" class="flex-1 px-4 py-2 border border-blue-300 text-blue-700 text-sm font-medium rounded-lg hover:bg-blue-50 transition-colors">立即同步</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- 最近日志 -->
+                    <div class="bg-gray-50 rounded-xl p-5 flex flex-col max-h-[600px] overflow-y-auto">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-base font-semibold text-gray-900">向量数据库日志</h3>
+                            <button id="vectorLogRefresh" class="text-sm text-blue-600 hover:text-blue-800">刷新</button>
+                        </div>
+                        <div id="vectorLogList" class="flex-1 overflow-y-auto text-sm space-y-2">
+                            <p class="text-gray-500 text-center py-4">加载中...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 知识条目行模板 -->
+    <template id="knowledgeRowTemplate">
+        <tr class="hover:bg-gray-50" data-knowledge-row>
+            <td class="px-4 py-3">
+                <div class="text-sm font-medium text-gray-900" data-field="title"></div>
+                <div class="text-xs text-gray-500 mt-1 line-clamp-2" data-field="content"></div>
+            </td>
+            <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-1" data-field="tags"></div>
+            </td>
+            <td class="px-4 py-3 text-sm text-gray-500" data-field="updated"></td>
+            <td class="px-4 py-3">
+                <div class="flex justify-end gap-2">
+                    <button class="text-blue-600 hover:text-blue-800 text-sm font-medium" data-action="edit">编辑</button>
+                    <button class="text-red-600 hover:text-red-800 text-sm font-medium" data-action="delete">删除</button>
+                </div>
+            </td>
+        </tr>
+    </template>
+
+    {{template "_scripts" .}}
+    <script src="/static/js/admin-knowledge-base.js"></script>
+</body>
+</html>
+{{end}}

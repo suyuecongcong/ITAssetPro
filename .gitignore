@@ -1,0 +1,66 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/dist/
+/ITAssetPro
+/ITAssetPro2*
+
+# Go build cache
+/go.work
+
+# Database
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.db.bak*
+*.db-journal
+/data/
+
+# Node.js
+node_modules/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Tool state
+.omc/
+.superpowers/
+.worktrees/
+.claude/
+
+# Backup files
+*.bak
+*.bak.*
+
+# Temp scripts
+final_fix.py
+replace.ps1
+replace_all.sh
+replace_logs.ps1
+replace_vector_logs.py
+simple_replace.py
+.data/
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
+
+# Local plan drafts
+docs/superpowers/plans/2026-06-29-inventory-export-download-photos-fix.md
+
+# Optional local copies; exact identities live in .ci/native-toolchains.json.
+/.ci/toolchains/winlibs-14.3.0-ucrt12.zip
+/.ci/toolchains/zig-0.15.2-windows-amd64.zip

@@ -1,0 +1,1058 @@
+{{define "personnel_index.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+    <style>
+        /* ========== 滚动条 ========== */
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f8fafc; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        ::-webkit-scrollbar-corner { background: #f8fafc; }
+
+        /* ========== 成员卡片 ========== */
+        .member-card {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 8px;
+            border-radius: 8px;
+            background: #fff;
+            border: 1.5px solid #e5e7eb;
+            cursor: grab;
+            transition: all 0.15s ease;
+            user-select: none;
+        }
+        .member-card:hover {
+            border-color: #a5b4fc;
+            background: #f5f3ff;
+            box-shadow: 0 1px 3px rgba(99,102,241,0.1);
+        }
+        .member-card:active { cursor: grabbing; }
+        .member-card--selected {
+            border-color: #6366f1;
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+            box-shadow: 0 0 0 1px rgba(99,102,241,0.15);
+        }
+        .member-card--selected:hover {
+            border-color: #4f46e5;
+            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+        }
+        .member-card__check {
+            flex-shrink: 0;
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            border: 1.5px solid #d1d5db;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: transparent;
+            transition: all 0.15s;
+            cursor: pointer;
+        }
+        .member-card--selected .member-card__check {
+            background: #6366f1;
+            border-color: #6366f1;
+            color: #fff;
+        }
+        .member-card__body {
+            flex: 1;
+            min-width: 0;
+        }
+        .member-card__name {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #1e1b4b;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .member-card__sub {
+            font-size: 0.625rem;
+            color: #6b7280;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .member-card__dept {
+            display: inline-flex;
+            align-items: center;
+            font-size: 0.5625rem;
+            padding: 0 5px;
+            height: 14px;
+            border-radius: 7px;
+            background: #dbeafe;
+            color: #1e40af;
+            line-height: 1;
+        }
+        .member-card__wx-dept {
+            font-size: 0.5625rem;
+            color: #9ca3af;
+        }
+
+        /* ========== 部门树节点 ========== */
+        .dept-node {
+            margin-bottom: 2px;
+        }
+        .dept-node__row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 10px;
+            border-radius: 8px;
+            border-left: 3px solid #a5b4fc;
+            background: #fafafe;
+            transition: all 0.15s ease;
+            position: relative;
+        }
+        .dept-node--root > .dept-node__row {
+            border-left-color: #6366f1;
+            background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%);
+        }
+        .dept-node__row:hover {
+            filter: brightness(0.97);
+        }
+        .dept-node__toggle {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: none;
+            border: none;
+            cursor: pointer;
+            border-radius: 4px;
+            color: #6366f1;
+            font-size: 0.625rem;
+            transition: transform 0.2s ease, background 0.15s;
+            flex-shrink: 0;
+        }
+        .dept-node__toggle:hover { background: rgba(99,102,241,0.1); }
+        .dept-node__toggle--expanded { transform: rotate(90deg); }
+        .dept-node__leaf {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #c4b5fd;
+            font-size: 6px;
+            flex-shrink: 0;
+        }
+        .dept-node__info {
+            flex: 1;
+            min-width: 0;
+        }
+        .dept-node__name {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: #312e81;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .dept-node--root > .dept-node__row .dept-node__name {
+            font-size: 0.875rem;
+        }
+        .dept-node__meta {
+            font-size: 0.6875rem;
+            color: #818cf8;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .dept-node__badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 18px;
+            height: 16px;
+            padding: 0 4px;
+            border-radius: 8px;
+            background: #6366f1;
+            color: #fff;
+            font-size: 0.5625rem;
+            font-weight: 600;
+        }
+        .dept-node__actions {
+            display: flex;
+            gap: 2px;
+            flex-shrink: 0;
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+        .dept-node__row:hover .dept-node__actions { opacity: 1; }
+        .dept-node__btn {
+            font-size: 0.625rem;
+            padding: 2px 6px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.15s;
+            line-height: 1.2;
+        }
+        .dept-node__btn--members { background: #6366f1; color: #fff; }
+        .dept-node__btn--members:hover { background: #4f46e5; }
+        .dept-node__btn--edit { background: #f1f5f9; color: #475569; }
+        .dept-node__btn--edit:hover { background: #e2e8f0; }
+        .dept-node__btn--add { background: #dcfce7; color: #15803d; }
+        .dept-node__btn--add:hover { background: #bbf7d0; }
+        .dept-node__btn--delete { background: #fee2e2; color: #b91c1c; }
+        .dept-node__btn--delete:hover { background: #fecaca; }
+        .dept-node__role-hint {
+            font-size: 0.5625rem;
+            color: #a5b4fc;
+            cursor: help;
+            margin-left: 2px;
+        }
+
+        /* 层级颜色 */
+        .dept-node--level-0 > .dept-node__row { border-left-color: #6366f1; }
+        .dept-node--level-1 > .dept-node__row { border-left-color: #8b5cf6; }
+        .dept-node--level-2 > .dept-node__row { border-left-color: #a78bfa; }
+        .dept-node--level-3 > .dept-node__row { border-left-color: #c4b5fd; }
+
+        /* ========== 成员标签（部门展开后） ========== */
+        .dept-member-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 10px;
+            background: #eef2ff;
+            color: #4338ca;
+            border-radius: 999px;
+            font-size: 0.6875rem;
+            font-weight: 500;
+            transition: all 0.15s;
+        }
+        .dept-member-tag:hover {
+            background: #e0e7ff;
+        }
+        .dept-member-tag__extra {
+            font-size: 0.5rem;
+            color: #6366f1;
+            font-weight: 400;
+        }
+        .dept-member-tag__remove {
+            cursor: pointer;
+            color: transparent;
+            background: none;
+            border: none;
+            font-size: 0.75rem;
+            padding: 0;
+            line-height: 1;
+            transition: color 0.15s;
+        }
+        .dept-member-tag:hover .dept-member-tag__remove { color: #ef4444; }
+        .dept-member-tag__remove:hover { color: #dc2626 !important; }
+        .dept-members-area {
+            padding: 8px 10px;
+            background: #fff;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+        }
+        .dept-members-area__empty {
+            font-size: 0.6875rem;
+            color: #9ca3af;
+            text-align: center;
+            padding: 4px 0;
+        }
+
+        /* ========== 折叠动画 ========== */
+        .dept-children-wrapper {
+            overflow: hidden;
+            transition: max-height 0.25s ease-out, opacity 0.2s ease-out;
+            max-height: 0;
+            opacity: 0;
+        }
+        .dept-children-wrapper--expanded {
+            max-height: 2000px;
+            opacity: 1;
+            transition: max-height 0.35s ease-in, opacity 0.2s ease-in;
+        }
+        .dept-expanded-content {
+            overflow: hidden;
+            transition: max-height 0.2s ease-out, opacity 0.15s ease-out;
+            max-height: 0;
+            opacity: 0;
+        }
+        .dept-expanded-content--visible {
+            max-height: 1000px;
+            opacity: 1;
+            transition: max-height 0.3s ease-in, opacity 0.2s ease-in;
+        }
+
+        /* ========== 拖放区域 ========== */
+        .drop-zone {
+            padding: 2px 8px;
+            border: 1.5px dashed #ddd6fe;
+            border-radius: 6px;
+            background: transparent;
+            text-align: center;
+            font-size: 0.625rem;
+            color: #c4b5fd;
+            transition: all 0.2s ease;
+            overflow: hidden;
+            max-height: 22px;
+        }
+        .drop-zone--active {
+            padding: 8px;
+            border: 2px dashed #6366f1;
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+            color: #4f46e5;
+            font-size: 0.75rem;
+            font-weight: 500;
+            max-height: 40px;
+            box-shadow: 0 0 0 1px rgba(99,102,241,0.1);
+        }
+
+        /* ========== 拖拽状态 ========== */
+        .dragging {
+            opacity: 0.5;
+            transform: scale(0.97);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 100;
+        }
+        .dept-node--dragover > .dept-node__row {
+            outline: 2px solid #6366f1;
+            outline-offset: -2px;
+            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%) !important;
+        }
+        @keyframes drop-success-flash {
+            0% { box-shadow: 0 0 0 0 rgba(34,197,94,0.4); }
+            50% { box-shadow: 0 0 0 6px rgba(34,197,94,0.1); }
+            100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+        }
+        .dept-node--drop-success > .dept-node__row {
+            animation: drop-success-flash 0.6s ease;
+            border-left-color: #22c55e !important;
+        }
+
+        /* ========== 部门树空状态 ========== */
+        .dept-tree-empty {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 3rem 1rem;
+            text-align: center;
+        }
+        .dept-tree-empty__icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+        .dept-tree-empty__text { color: #6b7280; font-size: 0.875rem; margin-bottom: 1rem; }
+        .dept-tree-empty__hint { color: #9ca3af; font-size: 0.75rem; margin-top: 0.5rem; }
+        .dept-tree-empty__btn {
+            padding: 0.5rem 1.25rem;
+            border-radius: 8px;
+            background: #6366f1;
+            color: #fff;
+            font-size: 0.875rem;
+            border: none;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .dept-tree-empty__btn:hover { background: #4f46e5; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="personnel-management" data-role="{{.role}}">
+    {{template "_nav" .}}
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6">
+            <h1 class="text-2xl font-bold text-gray-800">人员管理</h1>
+            <p class="text-sm text-gray-500 mt-1">管理系统用户和部门信息</p>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 mb-6">
+            <div class="border-b border-gray-200">
+                <nav class="flex -mb-px">
+                    <button id="tabWxUsers" class="tab-button active px-6 py-3 text-sm font-medium border-b-2 border-blue-600 text-blue-600">
+                        企业微信用户
+                    </button>
+                    <button id="tabLocalUsers" class="tab-button px-6 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                        本地用户
+                    </button>
+                    <button id="tabDepartments" class="tab-button px-6 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                        部门管理
+                    </button>
+                    <button id="tabRegions" class="tab-button px-6 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                        区域管理
+                    </button>
+                    <button id="tabStorageLocations" class="tab-button px-6 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                        存放位置
+                    </button>
+                </nav>
+            </div>
+        </div>
+
+        <!-- 企业微信用户 Tab Content -->
+        <div id="wxUsersContent" class="tab-content">
+            <div class="flex flex-wrap gap-4 justify-between items-center mb-6">
+                <div class="text-sm text-gray-600">
+                    企业微信用户列表
+                </div>
+                <div class="flex gap-3">
+                    <button id="wxReloadUsersBtn" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50">刷新列表</button>
+                </div>
+            </div>
+
+            <div id="wxUserStatusBox" class="hidden mb-4 px-4 py-3 rounded-xl text-sm"></div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 px-4 py-3 mb-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input id="wxUserKeywordInput" type="text" class="px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" style="min-width: 14rem;" placeholder="搜索用户名/姓名">
+                        <button id="wxUserSearchBtn" class="px-3 py-2 rounded-xl bg-blue-600 text-white text-sm shadow hover:bg-blue-500">搜索</button>
+                        <button id="wxUserClearSearchBtn" class="px-3 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm hover:bg-gray-50">清空</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="overflow-x-auto overflow-y-auto max-h-[600px]">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50 sticky top-0 z-10">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">用户名</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">姓名</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">企微账号</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">企微部门</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">邮箱</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">电话</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="wxUserTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+                <div class="border-t border-gray-100 px-4 py-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div id="wxUserPageInfo" class="text-sm text-gray-600"></div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-sm text-gray-600" for="wxUserPageSize">每页</label>
+                            <select id="wxUserPageSize" class="px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" style="min-width: 6rem;">
+                                <option value="50">50</option>
+                                <option value="100" selected>100</option>
+                                <option value="200">200</option>
+                            </select>
+                            <div class="flex rounded-xl border border-gray-200 overflow-hidden">
+                                <button id="wxUserPrevPageBtn" class="px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">上一页</button>
+                                <div class="w-px bg-gray-200"></div>
+                                <button id="wxUserNextPageBtn" class="px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">下一页</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <template id="wxUserRowTemplate">
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 js-wx-username"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-wx-realname"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-wx-userid"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-wx-dept"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-wx-email"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-wx-phone"></td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs rounded-full js-wx-status"></span>
+                    </td>
+                </tr>
+            </template>
+
+            <template id="wxUserEmptyTemplate">
+                <tr>
+                    <td colspan="7" class="px-6 py-8 text-center text-gray-500">暂无企业微信用户数据</td>
+                </tr>
+            </template>
+        </div>
+
+        <!-- 本地用户 Tab Content -->
+        <div id="localUsersContent" class="tab-content hidden">
+            <div class="flex flex-wrap gap-4 justify-between items-center mb-6">
+                <div class="text-sm text-gray-600">
+                    本地用户管理
+                </div>
+                <div class="flex gap-3">
+                    <button id="localReloadUsersBtn" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50">刷新列表</button>
+                </div>
+            </div>
+
+            <div id="localUserStatusBox" class="hidden mb-4 px-4 py-3 rounded-xl text-sm"></div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 px-4 py-3 mb-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input id="localUserKeywordInput" type="text" class="px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" style="min-width: 14rem;" placeholder="搜索用户名/姓名/部门">
+                        <button id="localUserSearchBtn" class="px-3 py-2 rounded-xl bg-blue-600 text-white text-sm shadow hover:bg-blue-500">搜索</button>
+                        <button id="localUserClearSearchBtn" class="px-3 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm hover:bg-gray-50">清空</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="overflow-x-auto overflow-y-auto max-h-[600px]">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50 sticky top-0 z-10">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">用户名</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">姓名</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase" style="width: 32%; min-width: 280px;">本地部门</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">邮箱</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">电话</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">状态</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="localUserTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+                <div class="border-t border-gray-100 px-4 py-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div id="localUserPageInfo" class="text-sm text-gray-600"></div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-sm text-gray-600" for="localUserPageSize">每页</label>
+                            <select id="localUserPageSize" class="px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" style="min-width: 6rem;">
+                                <option value="50">50</option>
+                                <option value="100" selected>100</option>
+                                <option value="200">200</option>
+                            </select>
+                            <div class="flex rounded-xl border border-gray-200 overflow-hidden">
+                                <button id="localUserPrevPageBtn" class="px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">上一页</button>
+                                <div class="w-px bg-gray-200"></div>
+                                <button id="localUserNextPageBtn" class="px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">下一页</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <template id="localUserRowTemplate">
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 js-local-username"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-local-realname"></td>
+                    <td class="px-6 py-4 text-sm text-gray-500" style="width: 32%; min-width: 280px;">
+                        <div class="js-local-dept whitespace-normal break-all leading-5"></div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-local-email"></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 js-local-phone"></td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 py-1 text-xs rounded-full js-local-status"></span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        <div class="flex gap-3 text-blue-600">
+                            <button class="hover:text-blue-800" data-action="edit-local-user" data-user-id="">编辑</button>
+                            <button class="text-amber-600 hover:text-amber-800" data-action="reset-local-password" data-user-id="">重置密码</button>
+                            <button class="text-red-600 hover:text-red-800" data-action="delete-local-user" data-user-id="">删除</button>
+                        </div>
+                    </td>
+                </tr>
+            </template>
+
+            <template id="localUserEmptyTemplate">
+                <tr>
+                    <td colspan="7" class="px-6 py-8 text-center text-gray-500">暂无本地用户数据</td>
+                </tr>
+            </template>
+        </div>
+
+        <!-- Departments Tab Content -->
+        <div id="departmentsContent" class="tab-content hidden">
+            <div class="flex flex-wrap gap-4 justify-between items-center mb-6">
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-900">部门管理</h2>
+                    <p class="text-sm text-gray-500 mt-1">管理成员分配与本地部门组织架构 · 拖拽成员到右侧部门即可分配</p>
+                </div>
+                <div class="flex gap-3">
+                    <button id="reloadDepartmentsBtn" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50">刷新</button>
+                </div>
+            </div>
+
+            <div id="departmentStatusBox" class="hidden mb-4 px-4 py-3 rounded-xl text-sm"></div>
+
+            <!-- 三栏并排：未分配成员 + 部门组织架构 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+                <!-- 左侧：未分配成员 -->
+                <div id="deptSubtabUnassigned" class="dept-subtab-content">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100">
+                        <div class="px-4 py-3 border-b border-gray-100 bg-amber-50 rounded-t-xl">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-sm font-semibold text-amber-900">全部成员</h3>
+                                <button id="reloadUnassignedBtn" class="text-xs px-2 py-1 rounded border border-amber-200 text-amber-700 hover:bg-amber-100">刷新</button>
+                            </div>
+                            <div class="flex items-center gap-2 mt-2">
+                                <button id="selectAllUnassignedBtn" class="text-xs px-2 py-1 rounded border border-amber-200 text-amber-700 hover:bg-amber-100">全选</button>
+                                <button id="clearSelectionBtn" class="text-xs px-2 py-1 rounded border border-amber-200 text-amber-700 hover:bg-amber-100">取消</button>
+                                <span id="selectedCountBadge" class="text-xs text-amber-600"></span>
+                                <div class="flex-1"></div>
+                            </div>
+                            <input id="unassignedSearchInput" type="text" placeholder="搜索成员姓名或用户名..." class="w-full mt-2 px-3 py-1.5 text-sm rounded-lg border border-amber-200 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                        </div>
+                        <div id="unassignedMembersList" class="p-3 grid grid-cols-2 gap-2.5 custom-scrollbar" style="max-height:calc(100vh - 380px);min-height:300px;overflow-y:auto"></div>
+                    </div>
+                </div>
+
+                <!-- 右侧：本地部门组织架构 -->
+                <div id="deptSubtabTree" class="dept-subtab-content lg:col-span-2">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100">
+                        <div class="px-4 py-3 border-b border-gray-100 bg-indigo-50 rounded-t-xl">
+                            <div class="flex items-center justify-between mb-1">
+                                <h3 class="text-sm font-semibold text-indigo-900">本地部门组织架构</h3>
+                                <div class="flex items-center gap-2">
+                                    <input id="localDeptSearchInput" type="text" placeholder="搜索部门..." class="px-2 py-1 text-xs rounded border border-indigo-200 focus:outline-none focus:ring-1 focus:ring-indigo-500" style="min-width: 10rem;">
+                                    <button id="createDeptBtn" class="text-xs px-2 py-1 rounded bg-indigo-600 text-white hover:bg-indigo-700">新建部门</button>
+                                    <button id="importWxDeptsBtn" class="text-xs px-2 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700">从企微导入</button>
+                                </div>
+                            </div>
+                            <p class="text-xs text-indigo-500">点击部门行的“角色”清理历史四角色 · 展开查看成员 · 从左侧拖拽成员到部门</p>
+                        </div>
+                        <div id="localDepartmentTree" class="p-3 custom-scrollbar" style="min-height:200px;max-height:calc(100vh - 380px);overflow-y:auto" data-dept-id="">loading...</div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Regions Tab Content -->
+        <div id="regionsContent" class="tab-content hidden">
+            <div class="flex flex-wrap gap-4 justify-between items-center mb-6">
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-900">区域管理</h2>
+                    <p class="text-sm text-gray-500 mt-1">维护区域、编号前缀和对应部门映射</p>
+                </div>
+                <div class="flex gap-3">
+                    <button id="reloadRegionsBtn" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50">刷新列表</button>
+                </div>
+            </div>
+
+            <div id="regionStatusBox" class="hidden mb-4 px-4 py-3 rounded-xl text-sm"></div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
+                <form id="regionForm" class="grid grid-cols-1 md:grid-cols-4 gap-3 md:items-end">
+                    <div class="flex-1 min-w-[14rem]">
+                        <label for="regionNameInput" class="block text-sm font-medium text-gray-700 mb-1">新增区域</label>
+                        <input id="regionNameInput" type="text" class="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入区域名称" required>
+                    </div>
+                    <div class="flex-1 min-w-[14rem]">
+                        <label for="regionCodePrefixInput" class="block text-sm font-medium text-gray-700 mb-1">编号前缀 *</label>
+                        <input id="regionCodePrefixInput" type="text" class="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="例如：0027" required>
+                    </div>
+                    <div class="flex-1 min-w-[14rem]">
+                        <label for="regionDepartment" class="block text-sm font-medium text-gray-700 mb-1">对应部门 *</label>
+                        <select id="regionDepartment" class="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">请选择部门</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button id="regionSaveBtn" type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm shadow hover:bg-blue-500 whitespace-nowrap">保存区域</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">区域名称</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">编号前缀</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">对应部门</th>
+                            </tr>
+                        </thead>
+                        <tbody id="regionList" class="divide-y divide-gray-100 bg-white"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Storage Locations Tab Content -->
+        <div id="storageLocationsContent" class="tab-content hidden">
+            <div class="flex flex-wrap gap-4 justify-between items-center mb-6">
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-900">存放位置</h2>
+                    <p class="text-sm text-gray-500 mt-1">维护可选存放位置及四角色负责人；手动和内置位置均可删除，删除前需先迁移资产、处理相关流程及子位置</p>
+                </div>
+                <div class="flex gap-3">
+                    <button id="reloadStorageLocationsBtn" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50">刷新列表</button>
+                </div>
+            </div>
+
+            <div id="storageLocationStatusBox" class="hidden mb-4 px-4 py-3 rounded-xl text-sm"></div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-4">
+                <form id="storageLocationForm" class="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 md:items-end">
+                    <div class="flex-1 min-w-[14rem]">
+                        <label for="storageLocationNameInput" class="block text-sm font-medium text-gray-700 mb-1">新增存放位置</label>
+                        <input id="storageLocationNameInput" type="text" class="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="例如：资产仓库" required>
+                    </div>
+                    <div class="flex-1 min-w-[14rem]">
+                        <label for="storageLocationParentSelect" class="block text-sm font-medium text-gray-700 mb-1">上级位置</label>
+                        <select id="storageLocationParentSelect" class="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">一级地址</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button id="storageLocationSaveBtn" type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm shadow hover:bg-blue-500 whitespace-nowrap">保存位置</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100">
+                <div class="px-4 py-3 border-b border-gray-100 bg-indigo-50 rounded-t-xl">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-semibold text-indigo-900">存放地址架构</h3>
+                            <p class="text-xs text-indigo-500 mt-1">拖拽位置到另一个位置下可调整上级；子级未设置四角色时自动继承上级</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button id="expandAllStorageLocationsBtn" type="button" class="text-xs px-2 py-1 rounded border border-indigo-200 text-indigo-700 hover:bg-indigo-100">展开</button>
+                            <button id="collapseAllStorageLocationsBtn" type="button" class="text-xs px-2 py-1 rounded border border-indigo-200 text-indigo-700 hover:bg-indigo-100">折叠</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-3">
+                    <div id="storageLocationRootDropZone" class="drop-zone mb-2">拖到这里设为一级地址</div>
+                    <div id="storageLocationTree" class="custom-scrollbar" style="min-height:200px;max-height:calc(100vh - 420px);overflow-y:auto"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 企业微信部门树模板 -->
+    <script type="text/x-template" id="tpl-wecom-dept-root">
+      <ul class="space-y-1">[[children]]</ul>
+    </script>
+    <script type="text/x-template" id="tpl-wecom-dept-children">
+      <ul class="space-y-1 border-l border-dashed border-gray-200 ml-5 pl-3">[[children]]</ul>
+    </script>
+    <script type="text/x-template" id="tpl-wecom-dept-node">
+      <li class="py-1" style="margin-left:[[indent]]px">
+        <div class="wecom-tree-row flex items-center gap-2 text-sm text-gray-800" data-toggle-id="[[id]]" data-local-id="[[localId]]" data-dept-name="[[name]]">
+          [[caret]]
+          <span class="font-medium">[[label]]</span>
+          [[tag]]
+          [[itInfo]]
+          <span class="text-xs text-gray-400">ID: [[id]]</span>
+        </div>
+        [[childList]]
+      </li>
+    </script>
+    <script type="text/x-template" id="tpl-wecom-dept-empty">
+      <div class="text-sm text-gray-400">暂无部门树数据</div>
+    </script>
+    <script type="text/x-template" id="tpl-wecom-dept-tag">
+      <span class="[[tagClass]]">[[tagText]]</span>
+    </script>
+    <script type="text/x-template" id="tpl-wecom-dept-caret">
+      <button class="wecom-tree-toggle w-5 h-5 flex items-center justify-center rounded hover:bg-gray-100 text-gray-600 transition-transform [[rotate]]" data-toggle-id="[[id]]" aria-label="展开/收起">
+        <span class="text-sm">▶</span>
+      </button>
+    </script>
+    <script type="text/x-template" id="tpl-wecom-dept-caret-leaf">
+      <span class="w-5 h-5 inline-flex items-center justify-center text-gray-300">•</span>
+    </script>
+    <script type="text/x-template" id="tpl-wecom-dept-loading">
+      <li class="py-1 text-xs text-gray-400">子部门加载中...</li>
+    </script>
+
+    <!-- 四角色分配 Modal -->
+    <div id="deptRoleModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h2 class="modal-title">设置四角色</h2>
+                    <p class="modal-subtitle">为 <span id="deptRoleDeptName" class="font-semibold"></span> 分配角色负责人</p>
+                </div>
+                <button data-close-dept-role-modal class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-4">
+                    <div id="deptRoleScopeHint" class="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-700">
+                        存放位置四角色仅可处理对应存放位置的流程和资产。
+                    </div>
+                    <div id="deptRoleLabelSection" class="hidden rounded-xl border border-gray-200 bg-gray-50 p-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <div class="text-sm font-semibold text-gray-800">角色名称设置（仅一级部门）</div>
+                                <div class="text-xs text-gray-500">修改后全系统显示同步更新</div>
+                            </div>
+                        </div>
+                        <div class="mt-3 grid gap-3 md:grid-cols-2">
+                            <label class="form-label">
+                                采购
+                                <input id="deptRoleLabelPurchase" type="text" class="form-input" placeholder="采购">
+                            </label>
+                            <label class="form-label">
+                                资产管理员
+                                <input id="deptRoleLabelAssetAdmin" type="text" class="form-input" placeholder="资产管理员">
+                            </label>
+                            <label class="form-label">
+                                IT工程师
+                                <input id="deptRoleLabelIT" type="text" class="form-input" placeholder="IT工程师">
+                            </label>
+                            <label class="form-label">
+                                财务
+                                <input id="deptRoleLabelFinance" type="text" class="form-input" placeholder="财务">
+                            </label>
+                        </div>
+                    </div>
+                    <!-- 角色选择 -->
+                    <div>
+                        <label class="form-label">选择角色</label>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2" id="deptRoleSelector">
+                            <button type="button" class="role-tab px-4 py-2 rounded-lg border text-sm font-medium transition" data-role="purchase">采购</button>
+                            <button type="button" class="role-tab px-4 py-2 rounded-lg border text-sm font-medium transition" data-role="asset_admin">资产管理员</button>
+                            <button type="button" class="role-tab px-4 py-2 rounded-lg border text-sm font-medium transition" data-role="it_engineer">IT工程师</button>
+                            <button type="button" class="role-tab px-4 py-2 rounded-lg border text-sm font-medium transition" data-role="finance">财务</button>
+                            <button type="button" class="role-tab px-4 py-2 rounded-lg border text-sm font-medium transition hidden" data-role="admin">管理员</button>
+                        </div>
+                    </div>
+
+                    <!-- 搜索框 -->
+                    <div>
+                        <label class="form-label">搜索用户</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="deptRoleSearch" class="form-input" placeholder="输入用户名、姓名或部门进行搜索...">
+                            <button type="button" id="deptRoleSearchBtn" class="btn btn-secondary">搜索</button>
+                            <button type="button" id="deptRoleClearSearchBtn" class="btn btn-outline">清空</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 已选择的用户 -->
+                    <div>
+                        <label class="form-label">已分配的用户 (<span id="deptRoleCurrentRole" class="font-semibold text-blue-600"></span>)</label>
+                        <div id="deptRoleSelectedUsers" class="border border-gray-200 rounded-lg p-3 min-h-[60px] max-h-[120px] overflow-y-auto bg-gray-50">
+                            <div class="text-sm text-gray-500" id="deptRoleSelectedEmpty">尚未选择任何用户</div>
+                            <div id="deptRoleSelectedList" class="flex flex-wrap gap-2 hidden"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- 可选择的用户列表 -->
+                    <div>
+                        <label class="form-label">可选择的用户 <span class="text-xs text-gray-500">(点击添加)</span></label>
+                        <div id="deptRoleAvailableUsers" class="border border-gray-200 rounded-lg p-3 max-h-[300px] overflow-y-auto bg-white custom-scrollbar">
+                            <div class="text-sm text-gray-500" id="deptRoleAvailableEmpty">正在加载用户列表...</div>
+                            <div id="deptRoleAvailableList" class="space-y-1"></div>
+                        </div>
+                    </div>
+                    
+                    <p id="deptRoleFooterHint" class="text-xs text-gray-500">存放位置角色仅可处理对应存放位置的流程和资产。</p>
+                </div>
+                <div id="deptRoleFormError" class="alert alert-error hidden" style="margin-top: 0.75rem;"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-close-dept-role-modal class="btn btn-secondary">取消</button>
+                <button id="deptRoleSaveBtn" type="button" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 部门 IT 工程师设置 Modal -->
+    <div id="deptITEngineerModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h2 class="modal-title">设置部门 IT 工程师</h2>
+                    <p class="modal-subtitle">为 <span id="deptITEngineerDeptName" class="font-semibold"></span> 指定 IT 工程师</p>
+                </div>
+                <button data-close-dept-it-modal class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <form id="deptITEngineerForm" class="modal-body">
+                <div class="space-y-4">
+                    <!-- 搜索框 -->
+                    <div>
+                        <label class="form-label">搜索用户</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="deptITEngineerSearch" class="form-input" placeholder="输入用户名、姓名或部门进行搜索...">
+                            <button type="button" id="deptITEngineerSearchBtn" class="btn btn-secondary">搜索</button>
+                            <button type="button" id="deptITEngineerClearSearchBtn" class="btn btn-outline">清空</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 已选择的用户 -->
+                    <div>
+                        <label class="form-label">已选择的 IT 工程师</label>
+                        <div id="deptITSelectedUsers" class="border border-gray-200 rounded-lg p-3 min-h-[60px] max-h-[120px] overflow-y-auto bg-gray-50">
+                            <div class="text-sm text-gray-500" id="deptITSelectedEmpty">尚未选择任何用户</div>
+                            <div id="deptITSelectedList" class="flex flex-wrap gap-2 hidden"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- 可选择的用户列表 -->
+                    <div>
+                        <label class="form-label">可选择的用户 <span class="text-xs text-gray-500">(点击添加)</span></label>
+                        <div id="deptITAvailableUsers" class="border border-gray-200 rounded-lg p-3 max-h-[300px] overflow-y-auto bg-white custom-scrollbar">
+                            <div class="text-sm text-gray-500" id="deptITAvailableEmpty">正在加载用户列表...</div>
+                            <div id="deptITAvailableList" class="space-y-1"></div>
+                        </div>
+                    </div>
+                    
+                    <p class="text-xs text-gray-500">支持任意层级部门配置；未配置则自动上移到上级部门。</p>
+                </div>
+                <div id="deptITEngineerFormError" class="alert alert-error hidden" style="margin-top: 0.75rem;"></div>
+            </form>
+            <div class="modal-footer">
+                <button type="button" data-close-dept-it-modal class="btn btn-secondary">取消</button>
+                <button id="deptITEngineerSaveBtn" type="submit" form="deptITEngineerForm" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Edit Modal -->
+    <div id="userModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h2 id="userModalTitle" class="modal-title">编辑用户</h2>
+                    <p class="modal-subtitle">修改用户信息</p>
+                </div>
+                <button data-close-user-modal class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <form id="userForm" class="modal-body">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="form-label">用户名</label>
+                        <input type="text" id="userUsername" class="form-input" disabled>
+                    </div>
+                    <div>
+                        <label class="form-label">姓名</label>
+                        <input type="text" id="userRealName" class="form-input">
+                    </div>
+                    <div>
+                        <label class="form-label">邮箱</label>
+                        <input type="email" id="userEmail" class="form-input">
+                    </div>
+                    <div>
+                        <label class="form-label">电话</label>
+                        <input type="text" id="userPhone" class="form-input">
+                    </div>
+                    <div>
+                        <label class="form-label">企微账号</label>
+                        <input type="text" id="userWxUserID" class="form-input" disabled>
+                    </div>
+                    <div>
+                        <label class="form-label">部门</label>
+                        <select id="userDepartment" class="form-select">
+                            <option value="">未分配</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">状态</label>
+                        <select id="userStatus" class="form-select">
+                            <option value="active">正常</option>
+                            <option value="inactive">禁用</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="userFormError" class="alert alert-error hidden" style="margin-top: 0.75rem;"></div>
+            </form>
+            <div class="modal-footer">
+                <button type="button" data-close-user-modal class="btn btn-secondary">取消</button>
+                <button id="userSaveBtn" type="submit" form="userForm" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reset Password Modal -->
+    <div id="resetPasswordModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-sm">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h2 class="modal-title">重置密码</h2>
+                    <p class="modal-subtitle">请输入新的密码，保存后立即生效。</p>
+                </div>
+                <button data-close-reset-modal class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <form id="resetPasswordForm" class="modal-body">
+                <div class="space-y-3">
+                    <div>
+                        <label class="form-label">新密码 *</label>
+                        <input type="password" id="resetPasswordInput" class="form-input" required>
+                    </div>
+                    <div id="resetPasswordError" class="alert alert-error hidden"></div>
+                </div>
+            </form>
+            <div class="modal-footer">
+                <button type="button" data-close-reset-modal class="btn btn-secondary">取消</button>
+                <button type="submit" form="resetPasswordForm" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 部门编辑/新建 Modal -->
+    <div id="departmentEditModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h2 id="deptEditModalTitle" class="modal-title">新建部门</h2>
+                    <p class="modal-subtitle">设置本地部门信息</p>
+                </div>
+                <button data-close-dept-edit-modal class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <form id="departmentEditForm" class="modal-body">
+                <div class="space-y-4">
+                    <div>
+                        <label class="form-label">部门名称 *</label>
+                        <input type="text" id="deptEditName" class="form-input" placeholder="请输入部门名称" required>
+                    </div>
+                    <div>
+                        <label class="form-label">部门编码 *</label>
+                        <input type="text" id="deptEditCode" class="form-input" placeholder="请输入部门编码" required>
+                    </div>
+                    <div>
+                        <label class="form-label">上级部门</label>
+                        <select id="deptEditParent" class="form-select">
+                            <option value="">无（根部门）</option>
+                        </select>
+                    </div>
+                    <div id="deptEditFormError" class="alert alert-error hidden"></div>
+                </div>
+            </form>
+            <div class="modal-footer">
+                <button type="button" data-close-dept-edit-modal class="btn btn-secondary">取消</button>
+                <button id="deptEditSaveBtn" type="submit" form="departmentEditForm" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 移动端分配成员弹窗 -->
+    <div id="assignUserModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h2 class="modal-title">分配成员</h2>
+                    <p class="modal-subtitle">选择目标部门</p>
+                </div>
+                <button data-close-assign-modal class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <form id="assignUserForm" class="modal-body">
+                <div class="space-y-4">
+                    <div id="assignUserInfo" class="text-sm text-gray-600 mb-2"></div>
+                    <div>
+                        <label class="form-label">目标部门 *</label>
+                        <select id="assignTargetDept" class="form-select" required>
+                            <option value="">请选择部门</option>
+                        </select>
+                    </div>
+                    <div id="assignFormError" class="alert alert-error hidden"></div>
+                </div>
+            </form>
+            <div class="modal-footer">
+                <button type="button" data-close-assign-modal class="btn btn-secondary">取消</button>
+                <button id="assignSaveBtn" type="submit" form="assignUserForm" class="btn btn-primary">分配</button>
+            </div>
+        </div>
+    </div>
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}

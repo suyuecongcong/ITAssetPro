@@ -1,0 +1,537 @@
+{{define "admin_inventory.html"}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link rel="stylesheet" href="/static/css/tailwind.css">
+</head>
+<body class="bg-gray-100 min-h-screen" data-page="admin-inventory" data-role="{{.role}}">
+    {{template "_nav" .}}
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" id="adminInventoryPage" data-init-plans='{{toJson .plans}}'>
+        <section class="bg-white rounded-2xl shadow-sm p-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <p class="text-xs uppercase tracking-wider text-emerald-500">资产监控</p>
+                    <h1 class="text-2xl font-bold text-gray-900 mt-2">资产盘点计划</h1>
+                    <p class="text-sm text-gray-500 mt-1">创建盘点计划、指定资产责任人执行任务并追踪逾期情况。</p>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <button id="inventoryPlanReload" class="btn btn-secondary btn-sm">刷新</button>
+                    <button id="inventoryPlanCreateBtn" class="btn btn-primary btn-sm">新建</button>
+                </div>
+            </div>
+            <div id="inventoryPlanStatus" class="alert hidden mt-4"></div>
+        </section>
+
+        <section id="inventoryHealthOverview" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4" aria-label="盘点健康度">
+            <div class="health-card" data-health="completion">
+                <div class="health-label">总体完成率</div>
+                <div class="health-value" id="inventoryHealthCompletion">-</div>
+                <div class="health-sub" id="inventoryHealthCompletionMeta">—</div>
+            </div>
+            <div class="health-card" data-health="overdue">
+                <div class="health-label">逾期任务</div>
+                <div class="health-value text-rose-500" id="inventoryHealthOverdue">-</div>
+                <div class="health-sub" id="inventoryHealthOverdueMeta">—</div>
+            </div>
+            <div class="health-card" data-health="exception">
+                <div class="health-label">异常记录</div>
+                <div class="health-value text-amber-500" id="inventoryHealthException">-</div>
+                <div class="health-sub" id="inventoryHealthExceptionMeta">—</div>
+            </div>
+            <div class="health-card" data-health="coverage">
+                <div class="health-label">责任人覆盖率</div>
+                <div class="health-value text-blue-600" id="inventoryHealthCoverage">-</div>
+                <div class="health-sub" id="inventoryHealthCoverageMeta">—</div>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="bg-white rounded-2xl shadow-sm p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-gray-900">计划列表</h2>
+                    <span id="inventoryPlanCount" class="text-sm text-gray-400"></span>
+                </div>
+                <div class="flex flex-col gap-3">
+                    <div class="relative">
+                        <input id="inventoryPlanSearch" type="search" placeholder="搜索计划名称或描述..." class="form-input form-input-sm pl-10">
+                        <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none">
+                            <path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+                        </svg>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-sm" id="inventoryPlanFilters">
+                        <button class="pill-filter pill-active" data-plan-filter="all">全部</button>
+                        <button class="pill-filter" data-plan-filter="running">进行中</button>
+                        <button class="pill-filter" data-plan-filter="completed">已完成</button>
+                        <button class="pill-filter" data-plan-filter="draft">草稿</button>
+                        <button class="pill-filter" data-plan-filter="cancelled">已撤销</button>
+                    </div>
+                </div>
+                <div id="inventoryPlanList" class="grid grid-cols-1 xl:grid-cols-2 gap-3 max-h-[680px] overflow-y-auto pr-1">
+                    <div class="text-gray-400 text-sm">暂无计划</div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm p-6 lg:col-span-2 space-y-8">
+                <div class="flex items-center justify-between border-b border-gray-100 pb-4">
+                    <div>
+                        <p class="text-xs text-gray-400 uppercase">当前计划</p>
+                        <h2 id="inventoryPlanTitle" class="text-xl font-semibold text-gray-900">请选择盘点计划</h2>
+                        <p id="inventoryPlanMeta" class="text-sm text-gray-500 mt-1"></p>
+                    </div>
+                    <div class="flex gap-3">
+                        <button id="inventoryPlanViewTasks" class="btn btn-secondary btn-sm hidden">查看任务</button>
+                        <button id="inventoryPlanDownloadPhotos" class="btn btn-primary btn-sm hidden">📦 下载照片</button>
+                        <button id="inventoryPlanEdit" class="btn btn-secondary btn-sm hidden">编辑</button>
+                        <button id="inventoryPlanCancelBtn" class="btn btn-outline btn-sm hidden">撤销</button>
+                    </div>
+                </div>
+
+                <div id="inventoryPlanSummary" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="stat-card task-summary-filter cursor-pointer hover:border-blue-200" data-status="all">
+                        <p class="stat-label">任务总数</p>
+                        <p id="inventoryStatTotal" class="stat-value">-</p>
+                    </div>
+                    <div class="stat-card task-summary-filter cursor-pointer hover:border-blue-200" data-status="pending">
+                        <p class="stat-label">待盘点</p>
+                        <p id="inventoryStatPending" class="stat-value text-amber-500">-</p>
+                    </div>
+                    <div class="stat-card task-summary-filter cursor-pointer hover:border-blue-200" data-status="completed">
+                        <p class="stat-label">已完成</p>
+                        <p id="inventoryStatCompleted" class="stat-value text-emerald-500">-</p>
+                    </div>
+                    <div class="stat-card task-summary-filter cursor-pointer hover:border-blue-200" data-status="expired">
+                        <p class="stat-label">已逾期</p>
+                        <p id="inventoryStatExpired" class="stat-value text-rose-500">-</p>
+                    </div>
+                </div>
+
+                <!-- 照片统计信息 -->
+                <div id="inventoryPhotoStats" class="hidden bg-blue-50 border border-blue-100 rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="text-sm font-semibold text-blue-900">📸 照片统计</h4>
+                        <span id="inventoryPhotoStatsCompleteness" class="text-xs font-medium px-2 py-1 rounded-full bg-blue-200 text-blue-800"></span>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs text-blue-800">
+                        <div><span class="font-medium">总任务：</span><span id="photoStatsTotal">-</span></div>
+                        <div><span class="font-medium">已完成：</span><span id="photoStatsCompleted">-</span></div>
+                        <div><span class="font-medium">有照片：</span><span id="photoStatsWithPhotos">-</span></div>
+                        <div><span class="font-medium">无照片：</span><span id="photoStatsWithoutPhotos">-</span></div>
+                        <div><span class="font-medium">总照片：</span><span id="photoStatsTotalPhotos">-</span></div>
+                    </div>
+                    <div class="mt-2 grid grid-cols-3 gap-2 text-xs text-blue-700">
+                        <div>🏷️ 标签：<span id="photoStatsLabel">-</span></div>
+                        <div>🔢 序列号：<span id="photoStatsSerial">-</span></div>
+                        <div>📷 总体：<span id="photoStatsOverview">-</span></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-lg font-semibold text-gray-900">盘点任务</h3>
+                        <div class="flex flex-wrap gap-3 items-center">
+                            <label class="flex items-center gap-2 text-sm text-gray-600">
+                                状态
+                                <select id="inventoryTaskFilterStatus" class="border border-gray-300 rounded px-2 py-1 text-sm">
+                                    <option value="all">全部</option>
+                                    <option value="pending">待盘点</option>
+                                    <option value="completed">已完成</option>
+                                    <option value="expired">已逾期</option>
+                                </select>
+                            </label>
+                            <label class="flex items-center gap-2 text-sm text-gray-600">
+                                排序
+                                <select id="inventoryTaskSort" class="border border-gray-300 rounded px-2 py-1 text-sm">
+                                    <option value="status.asc">状态 · 升序</option>
+                                    <option value="status.desc">状态 · 降序</option>
+                                    <option value="due_date.asc">截止日期 · 近→远</option>
+                                    <option value="due_date.desc">截止日期 · 远→近</option>
+                                    <option value="checked_at.desc">盘点时间 · 新→旧</option>
+                                    <option value="checked_at.asc">盘点时间 · 旧→新</option>
+                                </select>
+                            </label>
+                            <div class="relative">
+                                <input id="inventoryTaskKeyword" type="search" placeholder="搜索资产/责任人/备注" class="form-input form-input-sm pl-9 w-56">
+                                <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none">
+                                    <path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                    <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+                                </svg>
+                            </div>
+                            <button id="inventoryTaskFilterClear" class="text-xs text-gray-500 hover:text-gray-700">重置</button>
+                            <button id="inventoryTaskExport" class="btn btn-outline btn-xs">导出</button>
+                            <span id="inventoryTaskCount" class="text-sm text-gray-400"></span>
+                        </div>
+                    </div>
+                    <div class="overflow-hidden border border-gray-100 rounded-xl">
+                        <div class="w-full" style="overflow-x: auto;">
+                        <table class="divide-y divide-gray-100 text-sm whitespace-nowrap" style="min-width: 1400px;" id="inventoryTaskTable">
+                            <thead class="bg-gray-50 text-xs text-gray-500 uppercase tracking-wider">
+                                <tr>
+                                    <th class="px-4 py-3 text-left">设备型号</th>
+                                    <th class="px-4 py-3 text-left">资产编号</th>
+                                    <th class="px-4 py-3 text-left">设备类别</th>
+                                    <th class="px-4 py-3 text-left">责任人</th>
+                                    <th class="px-4 py-3 text-left">状态</th>
+                                    <th class="px-4 py-3 text-left">截止日期</th>
+                                    <th class="px-4 py-3 text-left">盘点结果</th>
+                                    <th class="px-4 py-3 text-left">盘点人 / IP</th>
+                                    <th class="px-4 py-3 text-left">盘点时间</th>
+                                    <th class="px-4 py-3 text-left">照片</th>
+                                    <th class="px-4 py-3 text-left">流程ID</th>
+                                    <th class="px-4 py-3 text-left">备注</th>
+                                    <th class="px-4 py-3 text-left">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 bg-white" id="inventoryTaskBody">
+                                <tr>
+                                    <td colspan="13" class="px-4 py-8 text-center text-gray-400 text-sm">请选择计划以查看任务</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        </div>
+                        <template id="inventoryTaskRowTemplate">
+                            <tr>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700 js-task-asset-model"></td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700 js-task-asset-no"></td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700 js-task-asset-category"></td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700 js-task-responsible"></td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                    <span class="js-task-status inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold"></span>
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700 js-task-due"></td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                                    <div class="js-task-result"></div>
+                                    <div class="text-xs text-gray-500 js-task-message"></div>
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                                    <div class="js-task-checked-by"></div>
+                                    <div class="text-xs text-gray-500 js-task-ip"></div>
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700 js-task-checked-at"></td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                    <div class="js-task-photos flex gap-1" id="task-photos"></div>
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700 js-task-workflow"></td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500 js-task-remark"></td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                    <button class="text-blue-600 hover:text-blue-800 text-xs" data-task-history>查看历史</button>
+                                    <button class="text-amber-600 hover:text-amber-800 text-xs ml-2 hidden" data-task-rollback>重新下发</button>
+                                </td>
+                            </tr>
+                        </template>
+                    </div>
+                    <div id="inventoryAdminPagination" class="px-4 py-3 border border-gray-100 rounded-lg bg-gray-50 flex flex-wrap gap-4 justify-between items-center text-sm text-gray-600 hidden">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <span>共 <span id="inventoryAdminTotal">0</span> 条记录</span>
+                            <label class="flex items-center gap-2">每页
+                                <select id="inventoryAdminPageSize" class="border border-gray-300 rounded px-2 py-1">
+                                    <option value="20" selected>20</option>
+                                    <option value="50">50</option>
+                                    <option value="100">100</option>
+                                    <option value="200">200</option>
+                                    <option value="500">500</option>
+                                </select>
+                            </label>
+                            <span>共 <span id="inventoryAdminTotalPages">1</span> 页</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button id="inventoryAdminPrevPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">上一页</button>
+                            <span>第 <span id="inventoryAdminCurrentPage">1</span> / <span id="inventoryAdminTotalPagesDisplay">1</span> 页</span>
+                            <button id="inventoryAdminNextPage" class="px-3 py-1 border rounded text-sm disabled:opacity-50">下一页</button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span>跳至</span>
+                            <input id="inventoryAdminGotoPage" type="number" min="1" class="w-20 px-2 py-1 border border-gray-300 rounded" placeholder="页码">
+                            <button id="inventoryAdminGotoBtn" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50">跳转</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 创建计划弹窗 -->
+    <div id="inventoryPlanModal" class="modal-overlay hidden">
+        <div class="modal-panel modal-panel-lg">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title" id="inventoryPlanModalTitle">盘点计划</h3>
+                    <p class="modal-subtitle" id="inventoryPlanModalSubtitle">选择资产并自动分配到责任人名下。</p>
+                </div>
+                <button type="button" id="inventoryPlanModalClose" class="btn btn-secondary btn-sm">✕</button>
+            </div>
+            <form id="inventoryPlanForm" class="modal-body space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="form-label">计划名称</label>
+                        <input name="name" id="inventoryPlanName" class="form-input form-input-sm" placeholder="例如：2024 Q1 终端设备盘点" required>
+                    </div>
+                    <div>
+                        <label class="form-label">盘点类型</label>
+                        <div class="grid grid-cols-1 gap-2 text-sm" id="inventoryPlanTypeGroup">
+                            <label class="flex items-center gap-2">
+                                <input type="radio" name="plan_type" value="mixed" class="form-radio text-blue-600" checked>
+                                <span class="text-gray-700">综合盘点（默认）：有责任人按责任人，无责任人交由资产管理员/IT工程师</span>
+                            </label>
+                            <label class="flex items-center gap-2">
+                                <input type="radio" name="plan_type" value="responsible" class="form-radio text-blue-600">
+                                <span class="text-gray-700">仅责任人：只向资产责任人派发，无责任人资产跳过</span>
+                            </label>
+                            <label class="flex items-center gap-2">
+                                <input type="radio" name="plan_type" value="idle" class="form-radio text-blue-600">
+                                <span class="text-gray-700">无责任人资产：仅盘点无责任人的资产，交由资产管理员和 IT 工程师</span>
+                            </label>
+                            <label class="flex items-center gap-2">
+                                <input type="radio" name="plan_type" value="admin" class="form-radio text-blue-600">
+                                <span class="text-gray-700">管理员协同盘点：有责任人由责任人盘点，并同步区域/部门管理员；无责任人由管理员盘点</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label">截止日期</label>
+                        <input name="due_date" id="inventoryPlanDueDate" type="date" class="form-input form-input-sm" required>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label flex items-center justify-between gap-2">
+                        <span>盘点类别（可多选）</span>
+                        <span class="inline-flex items-center gap-2 text-xs">
+                            <button type="button" id="inventoryCategorySelectAll" class="text-blue-600 hover:text-blue-800">全选</button>
+                            <button type="button" id="inventoryCategoryClear" class="text-gray-500 hover:text-gray-700">清空</button>
+                        </span>
+                    </label>
+                    <p class="text-xs text-gray-500 mb-2">仅盘点所选类别的资产，例如勾选“服务器”则只盘点服务器。</p>
+                    <div id="inventoryCategoryOptions" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm"></div>
+                    <div id="inventoryCategoryError" class="text-xs text-rose-600 mt-1 hidden"></div>
+                </div>
+                <div>
+                    <label class="form-label">计划说明</label>
+                    <textarea name="description" id="inventoryPlanDescription" rows="3" class="form-textarea form-input-sm" placeholder="可填写盘点范围、注意事项等"></textarea>
+                </div>
+                <div class="space-y-2">
+                    <label class="form-label flex items-center justify-between">
+                        <span>资产范围</span>
+                        <span class="text-xs text-gray-400">按所选类别自动生成</span>
+                    </label>
+                    <div id="inventoryAssetSummary" class="text-sm text-gray-500">无需手动选择资产，系统将按类别生成盘点任务</div>
+                    <div id="inventorySelectedAssets" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div id="inventoryPlanFormError" class="alert alert-error hidden"></div>
+                <div id="inventoryPlanFormInfo" class="alert alert-info hidden"></div>
+            </form>
+            <div class="modal-footer">
+                <button type="button" id="inventoryPlanCancel" class="btn btn-secondary btn-sm">取消</button>
+                <button type="submit" form="inventoryPlanForm" id="inventoryPlanSubmit" class="btn btn-primary btn-sm">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="text/x-template" id="tpl-import-conflict-row">
+        <tr>
+            <td class="px-3 py-2">
+                <input type="checkbox" class="h-4 w-4" data-import-conflict-row="[[row]]" [[checked]]>
+            </td>
+            <td class="px-3 py-2 text-gray-700">[[row]]</td>
+            <td class="px-3 py-2 text-gray-700">[[field]]</td>
+            <td class="px-3 py-2 text-gray-700">[[msg]]</td>
+        </tr>
+    </script>
+
+    <!-- 资产选择弹窗已移除：盘点按类别执行 -->
+
+    <!-- 照片预览弹窗 -->
+    <div id="inventoryPhotoPreviewModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-lg">
+            <div class="modal-header">
+                <div>
+                    <h3 id="inventoryPhotoPreviewTitle" class="modal-title">照片预览</h3>
+                    <p id="inventoryPhotoPreviewSubtitle" class="modal-subtitle"></p>
+                </div>
+                <button id="inventoryPhotoPreviewClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="text-center">
+                        <p class="text-sm font-medium text-gray-700 mb-2">🏷️ 资产标签</p>
+                        <div id="inventoryPhotoLabelContainer" class="aspect-square bg-gray-100 rounded-lg flex items-center justify-center">
+                            <img id="inventoryPhotoLabelImg" class="max-w-full max-h-full rounded-lg hidden cursor-pointer" alt="资产标签照片">
+                            <span id="inventoryPhotoLabelPlaceholder" class="text-sm text-gray-400">暂无照片</span>
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-sm font-medium text-gray-700 mb-2">🔢 设备序列号</p>
+                        <div id="inventoryPhotoSerialContainer" class="aspect-square bg-gray-100 rounded-lg flex items-center justify-center">
+                            <img id="inventoryPhotoSerialImg" class="max-w-full max-h-full rounded-lg hidden cursor-pointer" alt="设备序列号照片">
+                            <span id="inventoryPhotoSerialPlaceholder" class="text-sm text-gray-400">暂无照片</span>
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-sm font-medium text-gray-700 mb-2">📷 设备总体</p>
+                        <div id="inventoryPhotoOverviewContainer" class="aspect-square bg-gray-100 rounded-lg flex items-center justify-center">
+                            <img id="inventoryPhotoOverviewImg" class="max-w-full max-h-full rounded-lg hidden cursor-pointer" alt="设备总体照片">
+                            <span id="inventoryPhotoOverviewPlaceholder" class="text-sm text-gray-400">暂无照片</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="inventoryPhotoPreviewCloseBtn" class="btn btn-secondary">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 照片放大查看弹窗 -->
+    <div id="inventoryPhotoZoomModal" class="fixed inset-0 bg-black bg-opacity-75 hidden items-center justify-center z-50">
+        <button id="inventoryPhotoZoomClose" class="absolute top-4 right-4 text-white text-2xl hover:text-gray-300">✕</button>
+        <img id="inventoryPhotoZoomImg" class="max-w-full max-h-full object-contain" src="" alt="放大照片">
+    </div>
+
+    <!-- 历史记录抽屉 -->
+    <aside id="inventoryHistoryDrawer" class="history-drawer hidden" aria-hidden="true">
+        <div class="history-drawer-panel">
+            <div class="history-drawer-header">
+                <div>
+                    <p class="text-xs text-gray-400 uppercase">资产盘点历史</p>
+                    <h3 id="inventoryHistoryTitle" class="text-lg font-semibold text-gray-900">-</h3>
+                </div>
+                <button id="inventoryHistoryClose" class="btn btn-secondary btn-sm">关闭</button>
+            </div>
+            <div class="history-drawer-filters">
+                <select id="inventoryHistoryResultFilter" class="form-input form-input-sm">
+                    <option value="all">全部结果</option>
+                    <option value="matched">正常</option>
+                    <option value="missing">缺失</option>
+                    <option value="mismatch">异常</option>
+                </select>
+                <button id="inventoryHistoryExport" class="btn btn-outline btn-xs">导出</button>
+            </div>
+            <div id="inventoryHistoryStatus" class="alert hidden"></div>
+            <div id="inventoryHistoryList" class="history-drawer-body">
+                <p class="text-sm text-gray-400">尚未加载记录</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Templates -->
+    <script type="text/x-template" id="tpl-inventory-history-item">
+        <div class="history-record">
+            <div class="history-record-body space-y-1">
+                <div class="flex items-center justify-between gap-3 text-sm">
+                    <span><strong>执行人：</strong>[[executor]]</span>
+                    <span><strong>IP：</strong>[[ip]]</span>
+                </div>
+                <div class="flex items-center justify-between gap-3 text-sm">
+                    <span class="history-record-result [[resultClass]]"><strong>盘点结果：</strong>[[resultLabel]]</span>
+                    <span class="history-record-time"><strong>时间：</strong>[[when]]</span>
+                </div>
+                <div class="text-sm text-gray-600"><strong>备注：</strong>[[remark]]</div>
+                [[#if photoLinks]]
+                <div class="text-sm text-gray-600"><strong>照片：</strong>[[photoLinks]]</div>
+                [[/if]]
+            </div>
+        </div>
+    </script>
+
+    <script type="text/x-template" id="tpl-inventory-category-option">
+        <label class="flex items-center gap-2 border rounded-lg px-3 py-2 hover:border-blue-200">
+            <input type="checkbox" class="rounded text-blue-600" data-category-value="[[value]]">
+            <span class="text-gray-800 text-sm">[[label]]</span>
+        </label>
+    </script>
+
+    <script type="text/x-template" id="tpl-inventory-plan-card">
+        <button class="w-full text-left rounded-2xl border px-4 py-3 [[activeClass]]" data-plan-id="[[planId]]">
+            <div class="flex items-center justify-between gap-2">
+                <div class="font-semibold text-gray-900">[[planName]]</div>
+                <span class="inline-flex items-center text-xs font-medium px-2 py-1 rounded-full [[statusClass]]">[[statusLabel]]</span>
+            </div>
+            <p class="text-xs text-gray-500 mt-1">截止：[[dueDate]]</p>
+            <div class="flex items-center gap-3 text-xs text-gray-500 mt-2">
+                <span>任务 [[taskTotal]] 个</span>
+                <span>待盘点 [[taskPending]]</span>
+                <span>逾期 [[taskExpired]]</span>
+            </div>
+        </button>
+    </script>
+
+    <script type="text/x-template" id="tpl-inventory-task-item">
+        <li class="bg-white border border-gray-100 rounded-xl shadow-sm p-4 mb-3">
+            <div class="flex flex-col gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-base font-semibold text-gray-900 truncate">[[assetTitle]]</p>
+                        <p class="text-xs text-gray-600 mt-0.5">计划：[[planName]]</p>
+                        <p class="text-xs [[dueClass]]">截止 [[dueText]]</p>
+                        [[#if locationText]]<p class="text-xs text-gray-500">[[locationText]]</p>[[/if]]
+                    </div>
+                    <span class="text-xs inline-flex items-center gap-1 px-2 py-1 rounded-full bg-amber-50 text-amber-700">[[statusText]]</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 mt-2">
+                    <button class="btn btn-primary btn-xs" data-inventory-task="handle" data-task-id="[[id]]">开始盘点</button>
+                    <button class="btn btn-secondary btn-xs" data-inventory-task="preview" data-task-id="[[id]]">查看详情</button>
+                    <button class="btn btn-outline btn-xs" data-inventory-task="qr" data-task-id="[[id]]">扫描二维码盘点</button>
+                </div>
+                <div id="inventoryQr-[[id]]" class="mt-2 hidden">
+                    <div class="text-xs text-gray-500 mb-1">扫一扫上方二维码进行盘点</div>
+                    <img src="" alt="盘点任务二维码" class="w-32 h-32 border rounded-lg" loading="lazy">
+                </div>
+            </div>
+        </li>
+    </script>
+
+    <script type="text/x-template" id="tpl-inventory-completed-item">
+        <li class="bg-gray-50 border border-gray-100 rounded-xl p-4 mb-3 text-sm text-gray-700">
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="font-semibold text-gray-900 truncate">[[assetTitle]]</p>
+                    <p class="text-xs text-gray-500 mt-0.5">计划：[[planName]]</p>
+                    <p class="text-xs text-gray-500">完成时间：[[finishedAt]]</p>
+                </div>
+                <span class="text-xs inline-flex px-2 py-1 rounded-full bg-emerald-50 text-emerald-700">[[resultText]]</span>
+            </div>
+        </li>
+    </script>
+
+    <script type="text/x-template" id="tpl-inventory-completed-list">
+        <ul class="space-y-2">
+            [[#items]]
+            <li class="bg-gray-50 border border-gray-100 rounded-xl p-4 mb-3 text-sm text-gray-700">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="font-semibold text-gray-900 truncate">[[assetTitle]]</p>
+                        <p class="text-xs text-gray-500 mt-0.5">计划：[[planName]]</p>
+                        <p class="text-xs text-gray-500">完成时间：[[finishedAt]]</p>
+                    </div>
+                    <span class="text-xs inline-flex px-2 py-1 rounded-full bg-emerald-50 text-emerald-700">[[resultText]]</span>
+                </div>
+            </li>
+            [[/items]]
+        </ul>
+    </script>
+
+    <script type="text/x-template" id="tpl-inventory-plan-empty">
+        <div class="text-gray-400 text-sm">暂无计划</div>
+    </script>
+
+    <script type="text/x-template" id="tpl-inventory-task-empty">
+        <tr>
+            <td colspan="12" class="px-4 py-8 text-center text-gray-400 text-sm">暂无任务</td>
+        </tr>
+    </script>
+
+    <script type="text/x-template" id="tpl-inventory-history-loading">
+        <p class="text-sm text-gray-400">数据加载中...</p>
+    </script>
+
+    <script type="text/x-template" id="tpl-inventory-history-empty">
+        <p class="text-sm text-gray-400">暂无记录</p>
+    </script>
+
+    {{template "_scripts" .}}
+</body>
+</html>
+{{end}}
