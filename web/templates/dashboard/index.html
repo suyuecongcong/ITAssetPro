@@ -273,9 +273,17 @@
                 </div>
 
                 <div class="border border-gray-100 rounded-xl p-4">
-                    <div class="flex items-center justify-between mb-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                         <h3 class="text-base font-semibold text-gray-900">领用与归还记录</h3>
-                        <button id="receiveReturnExportBtn" class="btn btn-secondary btn-sm">导出Excel</button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex items-center gap-1 text-xs text-gray-500">
+                                <label for="rrExportMonth">月份</label>
+                                <input id="rrExportMonth" type="month" class="border border-gray-200 rounded-lg px-2 py-1 bg-white text-xs" />
+                            </div>
+                            <button id="rrExportReceiveBtn" class="btn btn-secondary btn-sm">按月导出领用</button>
+                            <button id="rrExportReturnBtn" class="btn btn-secondary btn-sm">按月导出归还</button>
+                            <button id="receiveReturnExportBtn" class="btn btn-secondary btn-sm">导出Excel</button>
+                        </div>
                     </div>
                     <p id="receiveReturnTableSummary" class="text-xs text-gray-500 mb-2"></p>
                     <div class="overflow-x-auto">

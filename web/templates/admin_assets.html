@@ -64,6 +64,11 @@
                         <option value="scrapped">已报废</option>
                         <option value="disposed">已处置</option>
                     </select>
+                    <select id="fixedFilterLevel" class="px-4 py-2 border border-gray-300 rounded-lg w-full lg:w-auto">
+                        <option value="">全部等级</option>
+                        <option value="fixed">固定资产</option>
+                        <option value="low_value">低值资产</option>
+                    </select>
                     <button id="fixedFilterReset" class="px-4 py-2 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50">清空</button>
                 </div>
             </div>
@@ -78,6 +83,7 @@
                                 <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">类别</th>
                                 <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">品牌</th>
                                 <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">状态</th>
+                                <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">资产等级</th>
                                 <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">位置</th>
                                 <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">责任人</th>
                                 <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
@@ -276,6 +282,7 @@
                         <div>
                             <label class="form-label">采购价格</label>
                             <input id="fixedPurchasePrice" type="number" step="0.01" min="0" class="form-input" placeholder="0.00" />
+                            <p class="mt-1 text-xs text-gray-500">单价 ≥ 4000 元为固定资产，入库后流转财务建卡；1000–4000 元为低值资产，无需流转财务</p>
                         </div>
                         <div>
                             <label class="form-label">状态</label>
@@ -303,6 +310,7 @@
             </div>
             <div class="modal-footer">
                 <button id="fixedAssetModalCancel" class="btn btn-secondary">取消</button>
+                <button id="fixedAssetModalDraft" class="btn btn-secondary">暂存</button>
                 <button id="fixedAssetModalSave" class="btn btn-primary">保存</button>
             </div>
         </div>

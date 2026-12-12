@@ -32,6 +32,9 @@ const (
 	BusinessTypeGeneralScrap           = "general_scrap"            // 通用资产报废
 	BusinessTypePurchaseEntryGeneral   = "purchase_entry_general"   // 通用资产采购入库
 	BusinessTypeAdminInbound           = "admin_inbound"            // 行政资产入库
+	BusinessTypeAdminInboundLowValue   = "admin_inbound_low_value"  // 行政低值资产入库（1000 ≤ 单价 < 4000，不流转财务）
+	BusinessTypePurchaseEntryLowValue  = "purchase_entry_low_value" // IT/研发低值资产入库（1000 ≤ 单价 < 4000，不流转财务）
+	BusinessTypeAssetStatusChange      = "asset_status_change"      // 区域资产状态变更（维修/报废寄回总部）
 	BusinessTypeAdminCheckout          = "admin_checkout"           // 行政资产下发
 	BusinessTypeAdminScrap             = "admin_scrap"              // 行政资产报废
 	BusinessTypeAdminReturn            = "admin_return"             // 行政资产归还
@@ -151,10 +154,22 @@ func (w *WorkflowInstance) GetStatusName() string {
 	return w.Status
 }
 
+// IsPurchaseEntryBusinessType 是否为 IT 采购入库类业务（含 IT/研发低值入库）
+func IsPurchaseEntryBusinessType(businessType string) bool {
+	return businessType == BusinessTypePurchaseEntry || businessType == BusinessTypePurchaseEntryLowValue
+}
+
+// IsAdminInboundBusinessType 是否为行政资产入库类业务（含行政低值入库）
+func IsAdminInboundBusinessType(businessType string) bool {
+	return businessType == BusinessTypeAdminInbound || businessType == BusinessTypeAdminInboundLowValue
+}
+
 // GetBusinessTypeName 获取业务类型中文名
 func (w *WorkflowInstance) GetBusinessTypeName() string {
 	names := map[string]string{
 		BusinessTypePurchaseEntry:          "采购入库",
+		BusinessTypePurchaseEntryLowValue:  "低值资产采购入库",
+		BusinessTypeAssetStatusChange:      "资产状态变更",
 		BusinessTypeAssetReceive:           "资产领用",
 		BusinessTypeITAssign:               "IT分配",
 		BusinessTypeFinanceCard:            "财务建卡",
@@ -171,6 +186,7 @@ func (w *WorkflowInstance) GetBusinessTypeName() string {
 		BusinessTypeGeneralScrap:           "通用资产报废",
 		BusinessTypePurchaseEntryGeneral:   "通用资产采购入库",
 		BusinessTypeAdminInbound:           "行政资产入库",
+		BusinessTypeAdminInboundLowValue:   "行政低值资产入库",
 		BusinessTypeAdminCheckout:          "行政资产下发",
 		BusinessTypeAdminScrap:             "行政资产报废",
 		BusinessTypeAdminReturn:            "行政资产归还",

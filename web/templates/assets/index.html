@@ -259,8 +259,17 @@
                                 <option value="idle">闲置</option>
                                 <option value="in_use">在用</option>
                                 <option value="maintenance">维修中</option>
+                                <option value="in_transit">寄回中</option>
                                 <option value="scrapped">已报废</option>
                                 <option value="disposed">已处置</option>
+                            </select>
+                        </th>
+                        <th class="px-3 py-2 text-left asset-filter-th">
+                            <span class="asset-filter-label">资产等级</span>
+                            <select data-asset-filter="asset_level" class="asset-filter-control">
+                                <option value="">全部</option>
+                                <option value="fixed">固定资产</option>
+                                <option value="low_value">低值资产</option>
                             </select>
                         </th>
                         {{if .can_view_asset_anomalies}}
@@ -402,6 +411,7 @@
             <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="sn"></td>
             <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="brand"></td>
             <td class="px-3 py-2 whitespace-nowrap" data-field="status"></td>
+            <td class="px-3 py-2 whitespace-nowrap text-sm text-gray-500" data-field="asset_level"></td>
             {{if .can_view_asset_anomalies}}
             <td class="px-3 py-2 text-sm" data-field="anomaly"></td>
             {{end}}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -479,7 +480,7 @@ func ensureWorkflowFormDataLoaded(workflow *model.WorkflowInstance) {
 }
 
 func workflowContainsCreatedAsset(workflow *model.WorkflowInstance, asset model.ITAsset, assetNo string) bool {
-	if workflow == nil || workflow.BusinessType != model.BusinessTypePurchaseEntry {
+	if workflow == nil || !model.IsPurchaseEntryBusinessType(workflow.BusinessType) {
 		return false
 	}
 	if workflow.BusinessID > 0 && asset.ID > 0 && workflow.BusinessID == asset.ID {
@@ -532,7 +533,7 @@ func findPurchaseWorkflowByCreatedAssetNo(assetNo string) (*model.WorkflowInstan
 			return db.Order("step_no ASC")
 		}).
 		Preload("Steps.Handler").
-		Where("business_type = ?", model.BusinessTypePurchaseEntry).
+		Where("business_type IN ?", []string{model.BusinessTypePurchaseEntry, model.BusinessTypePurchaseEntryLowValue}).
 		Where("business_id = ? OR form_data LIKE ? OR form_data LIKE ?", asset.ID, "%"+strconv.FormatInt(asset.ID, 10)+"%", "%"+assetNo+"%").
 		Order("updated_at DESC")
 	if err := query.Find(&candidates).Error; err != nil {
@@ -1482,7 +1483,7 @@ func resolveWorkflowITEngineerDepartmentIDForWorkflowWithCache(workflow *model.W
 		if v, ok := workflow.FormData["department_id"]; ok {
 			deptID = toInt64Value(v)
 		}
-	case model.BusinessTypePurchaseEntry:
+	case model.BusinessTypePurchaseEntry, model.BusinessTypePurchaseEntryLowValue:
 		if v, ok := workflow.FormData["department_id"]; ok {
 			deptID = toInt64Value(v)
 		}
@@ -1498,7 +1499,7 @@ func resolvePurchaseEntryReimbursementDepartmentIDWithCache(instance *model.Work
 	if instance == nil || cache == nil {
 		return 0
 	}
-	if instance.BusinessType != model.BusinessTypePurchaseEntry || instance.CurrentStep != 4 {
+	if !model.IsPurchaseEntryBusinessType(instance.BusinessType) || instance.CurrentStep != 4 {
 		return 0
 	}
 	if strings.TrimSpace(role) != model.RolePurchase {
@@ -1514,7 +1515,7 @@ func resolvePurchaseEntryReimbursementDepartmentID(instance *model.WorkflowInsta
 	if instance == nil {
 		return 0
 	}
-	if instance.BusinessType != model.BusinessTypePurchaseEntry || instance.CurrentStep != 4 {
+	if !model.IsPurchaseEntryBusinessType(instance.BusinessType) || instance.CurrentStep != 4 {
 		return 0
 	}
 	if strings.TrimSpace(role) != model.RolePurchase {
@@ -1599,7 +1600,7 @@ func resolveWorkflowDepartmentRoleUserIDsWithCache(instance *model.WorkflowInsta
 	if ids := resolveWorkflowLocationRoleUserIDs(instance, role, cache); len(ids) > 0 {
 		return ids
 	}
-	if instance.BusinessType == model.BusinessTypePurchaseEntry {
+	if model.IsPurchaseEntryBusinessType(instance.BusinessType) {
 		if reimbursementDeptID := resolvePurchaseEntryReimbursementDepartmentIDWithCache(instance, role, cache); reimbursementDeptID > 0 {
 			userIDs, _, err := model.ResolveDepartmentRoleUserIDs(reimbursementDeptID, role)
 			if err != nil {
@@ -1630,7 +1631,7 @@ func resolveWorkflowDepartmentRoleUserIDs(instance *model.WorkflowInstance, role
 	if ids := resolveWorkflowLocationRoleUserIDs(instance, role, nil); len(ids) > 0 {
 		return ids
 	}
-	if instance.BusinessType == model.BusinessTypePurchaseEntry {
+	if model.IsPurchaseEntryBusinessType(instance.BusinessType) {
 		if reimbursementDeptID := resolvePurchaseEntryReimbursementDepartmentID(instance, role); reimbursementDeptID > 0 {
 			userIDs, _, err := model.ResolveDepartmentRoleUserIDs(reimbursementDeptID, role)
 			if err != nil {
@@ -1655,7 +1656,7 @@ func resolveWorkflowDepartmentRoleUserIDs(instance *model.WorkflowInstance, role
 }
 
 func resolvePurchaseEntryDepartmentRoleUserIDs(instance *model.WorkflowInstance, role string) []int64 {
-	if instance == nil || instance.BusinessType != model.BusinessTypePurchaseEntry {
+	if instance == nil || !model.IsPurchaseEntryBusinessType(instance.BusinessType) {
 		return nil
 	}
 	departmentIDs := collectPurchaseEntryDepartmentIDsFromFormData(instance.FormData)
@@ -1722,7 +1723,7 @@ func resolveWorkflowPendingUserIDsForRoleWithCache(instance *model.WorkflowInsta
 	if delegatedTo := resolveWorkflowStepDelegatedToUserIDWithCache(instance, instance.CurrentStep, role, cache); delegatedTo > 0 {
 		return []int64{delegatedTo}
 	}
-	if instance.BusinessType == model.BusinessTypePurchaseEntry && instance.CurrentStep == 4 && role == model.RolePurchase {
+	if model.IsPurchaseEntryBusinessType(instance.BusinessType) && (instance.CurrentStep == 4 || (instance.CurrentStep == 1 && instance.FormData["withdraw_mode"] == "rollback")) && role == model.RolePurchase {
 		if instance.InitiatorID > 0 {
 			return []int64{instance.InitiatorID}
 		}
@@ -1776,7 +1777,7 @@ func resolveWorkflowPendingUserIDsForRoleWithCache(instance *model.WorkflowInsta
 		return nil
 	}
 	if role == model.RoleITEngineer {
-		if instance.BusinessType == model.BusinessTypePurchaseEntry {
+		if model.IsPurchaseEntryBusinessType(instance.BusinessType) {
 			return resolveWorkflowDepartmentRoleUserIDsWithCache(instance, role, cache)
 		}
 		if instance.BusinessType == model.BusinessTypeInventory {
@@ -1851,7 +1852,7 @@ func resolveWorkflowPendingUserIDsForRole(instance *model.WorkflowInstance, role
 	if delegatedTo := resolveWorkflowStepDelegatedToUserID(instance, instance.CurrentStep, role); delegatedTo > 0 {
 		return []int64{delegatedTo}
 	}
-	if instance.BusinessType == model.BusinessTypePurchaseEntry && instance.CurrentStep == 4 && role == model.RolePurchase {
+	if model.IsPurchaseEntryBusinessType(instance.BusinessType) && (instance.CurrentStep == 4 || (instance.CurrentStep == 1 && instance.FormData["withdraw_mode"] == "rollback")) && role == model.RolePurchase {
 		if instance.InitiatorID > 0 {
 			return []int64{instance.InitiatorID}
 		}
@@ -1902,7 +1903,7 @@ func resolveWorkflowPendingUserIDsForRole(instance *model.WorkflowInstance, role
 		return nil
 	}
 	if role == model.RoleITEngineer {
-		if instance.BusinessType == model.BusinessTypePurchaseEntry {
+		if model.IsPurchaseEntryBusinessType(instance.BusinessType) {
 			return resolveWorkflowDepartmentRoleUserIDs(instance, role)
 		}
 		if instance.BusinessType == model.BusinessTypeInventory {
@@ -2218,7 +2219,7 @@ func filterPendingWorkflowsForUser(workflows []model.WorkflowInstance, userID in
 		if containsUserID(assignedUserIDs, userID) {
 			matched = true
 		}
-		if wf.BusinessType == model.BusinessTypePurchaseEntry && wf.CurrentStep == 4 && wf.InitiatorID == userID {
+		if model.IsPurchaseEntryBusinessType(wf.BusinessType) && (wf.CurrentStep == 4 || (wf.CurrentStep == 1 && wf.FormData["withdraw_mode"] == "rollback")) && wf.InitiatorID == userID {
 			matched = true
 		}
 		if !matched && wf.BusinessType == model.BusinessTypeAssetReceive && wf.CurrentStep >= 3 {
@@ -2855,7 +2856,7 @@ func getDepartmentITEngineerCandidateNamesByWorkflow(workflow *model.WorkflowIns
 	if workflow == nil {
 		return nil
 	}
-	if workflow.BusinessType == model.BusinessTypePurchaseEntry {
+	if model.IsPurchaseEntryBusinessType(workflow.BusinessType) {
 		deptID := toInt64Value(workflow.FormData["department_id"])
 		if deptID <= 0 {
 			return nil
@@ -2961,7 +2962,7 @@ func getWorkflowStepCandidateNames(workflow *model.WorkflowInstance, stepNo int,
 		return []string{strconv.FormatInt(delegatedTo, 10)}
 	}
 	// 采购入库步骤4（采购报销单）由发起人处理
-	if workflow.BusinessType == model.BusinessTypePurchaseEntry && stepNo == 4 && role == model.RolePurchase {
+	if model.IsPurchaseEntryBusinessType(workflow.BusinessType) && stepNo == 4 && role == model.RolePurchase {
 		if workflow.InitiatorID > 0 {
 			if name := getUserNameByID(workflow.InitiatorID); name != "" {
 				return []string{name}
@@ -3288,7 +3289,7 @@ func (h *WorkflowHandler) GenericWorkflowPage(c *gin.Context) {
 		"role":              role,
 		"roles":             roles,
 		"roles_str":         rolesStr,
-		"workflow":          workflow,
+		"workflow":          &workflow,
 		"business_name":     workflow.GetBusinessName(),
 		"current_step_name": currentStepName,
 		"current_role_name": currentRoleName,
@@ -3300,6 +3301,12 @@ func (h *WorkflowHandler) GenericWorkflowPage(c *gin.Context) {
 
 // PurchaseEntryPage 采购入库申请页面（步骤1）
 func (h *WorkflowHandler) PurchaseEntryPage(c *gin.Context) {
+	h.renderPurchaseEntryForm(c, nil)
+}
+
+// renderPurchaseEntryForm 渲染采购入库申请表单。
+// editWorkflow 非空时表示"撤回后重新编辑"模式：表单回填原单数据，提交走 HandleStep 继续原流程。
+func (h *WorkflowHandler) renderPurchaseEntryForm(c *gin.Context, editWorkflow *model.WorkflowInstance) {
 	userID, _ := c.Get("user_id")
 	role, _ := c.Get("role")
 	rolesVal, _ := c.Get("roles")
@@ -3321,7 +3328,7 @@ func (h *WorkflowHandler) PurchaseEntryPage(c *gin.Context) {
 		storageLocations = []model.PersonnelStorageLocation{}
 	}
 
-	c.HTML(http.StatusOK, "purchase_entry.html", gin.H{
+	data := gin.H{
 		"title":             util.TitleWithSystemName("采购入库申请"),
 		"page_title":        "采购入库申请",
 		"user":              user,
@@ -3331,7 +3338,20 @@ func (h *WorkflowHandler) PurchaseEntryPage(c *gin.Context) {
 		"departments":       departments,
 		"storage_locations": storageLocations,
 		"categories":        model.AssetCategoryOptions(),
-	})
+	}
+	if editWorkflow != nil {
+		editPayload, marshalErr := json.Marshal(gin.H{
+			"id":         editWorkflow.ID,
+			"display_no": editWorkflow.DisplayNo(),
+			"form_data":  editWorkflow.FormData,
+		})
+		if marshalErr == nil {
+			data["edit_workflow_id"] = editWorkflow.ID
+			data["edit_workflow_no"] = editWorkflow.DisplayNo()
+			data["edit_workflow_json"] = template.JS(editPayload)
+		}
+	}
+	c.HTML(http.StatusOK, "purchase_entry.html", data)
 }
 
 // PurchaseEntryDetailPage 采购入库流程详情页（根据当前步骤重定向到对应处理页）
@@ -3355,8 +3375,16 @@ func (h *WorkflowHandler) PurchaseEntryDetailPage(c *gin.Context) {
 	}
 
 	switch workflow.BusinessType {
-	case model.BusinessTypePurchaseEntry:
+	case model.BusinessTypePurchaseEntry, model.BusinessTypePurchaseEntryLowValue:
 		switch workflow.CurrentStep {
+		case 1:
+			// 撤回后回退到第1步：发起人可在此重新编辑并提交，避免重新建单
+			if middleware.GetCurrentUserID(c) == workflow.InitiatorID {
+				h.renderPurchaseEntryForm(c, &workflow)
+			} else {
+				c.Redirect(http.StatusFound, "/workflow/"+id+"/view")
+			}
+			return
 		case 2:
 			c.Redirect(http.StatusFound, "/workflow/"+id+"/asset-receive")
 		case 3:
@@ -4620,7 +4648,7 @@ func workflowHandleURL(workflow *model.WorkflowInstance) string {
 	}
 	id := url.PathEscape(strings.TrimSpace(workflow.ID))
 	switch workflow.BusinessType {
-	case model.BusinessTypePurchaseEntry:
+	case model.BusinessTypePurchaseEntry, model.BusinessTypePurchaseEntryLowValue:
 		switch workflow.CurrentStep {
 		case 2:
 			return "/workflow/" + id + "/asset-receive"
@@ -4673,6 +4701,13 @@ func workflowHandleURL(workflow *model.WorkflowInstance) string {
 		default:
 			return "/workflow/" + id + "/admin-inbound"
 		}
+	case model.BusinessTypeAdminInboundLowValue:
+		if workflow.CurrentStep == 2 {
+			return "/workflow/" + id + "/admin-receive"
+		}
+		return "/workflow/" + id + "/admin-inbound"
+	case model.BusinessTypeAssetStatusChange:
+		return "/workflow/" + id + "/view"
 	case model.BusinessTypeAdminCheckout:
 		return "/workflow/" + id + "/admin-checkout"
 	case model.BusinessTypeAdminReturn:
@@ -5273,6 +5308,14 @@ func (h *WorkflowHandler) CreatePurchaseEntry(c *gin.Context) {
 		util.BadRequest(c, "资产清单不能为空")
 		return
 	}
+	lowValueThreshold := model.GetAssetLowValueThreshold()
+	for index, item := range req.AssetList {
+		isGeneral := item.IsFixedAsset != nil && !*item.IsFixedAsset
+		if !isGeneral && item.Price < lowValueThreshold {
+			util.BadRequest(c, fmt.Sprintf("资产清单第%d项单价低于 %.0f 元，IT/研发资产入库单价不得低于 %.0f 元", index+1, lowValueThreshold, lowValueThreshold))
+			return
+		}
+	}
 
 	validCategories := map[string]struct{}{}
 	for _, cat := range model.AssetCategoryOptions() {
@@ -5374,14 +5417,19 @@ func (h *WorkflowHandler) CreatePurchaseEntry(c *gin.Context) {
 			return
 		}
 
+		isGeneral := item.IsFixedAsset != nil && !*item.IsFixedAsset
+		itemRequiredRoles := requiredRoles[:2]
+		if !isGeneral && model.IsFixedAssetPrice(item.Price) {
+			itemRequiredRoles = append(itemRequiredRoles, requiredRoles[2])
+		}
 		row := resolvedRow{
 			RowNo:        idx + 1,
 			AssetName:    strings.TrimSpace(item.Name),
 			DepartmentID: item.DepartmentID,
 			Location:     strings.TrimSpace(item.Location),
-			Roles:        make([]resolvedRole, 0, len(requiredRoles)),
+			Roles:        make([]resolvedRole, 0, len(itemRequiredRoles)),
 		}
-		for _, roleItem := range requiredRoles {
+		for _, roleItem := range itemRequiredRoles {
 			location := strings.TrimSpace(item.Location)
 			userIDs := []int64(nil)
 			resolvedDeptID := int64(0)
@@ -5513,12 +5561,16 @@ func (h *WorkflowHandler) CreatePurchaseEntry(c *gin.Context) {
 	userID := middleware.GetCurrentUserID(c)
 	hasFixedAsset := false
 	hasGeneralAsset := false
+	hasLowValueAsset := false
 	for _, item := range req.AssetList {
 		isGeneral := item.IsFixedAsset != nil && !*item.IsFixedAsset
 		if isGeneral {
 			hasGeneralAsset = true
-		} else {
+		} else if model.IsFixedAssetPrice(item.Price) {
 			hasFixedAsset = true
+		} else {
+			// 已通过入口校验，此处为 1000 ≤ 单价 < 4000 的 IT/研发低值资产
+			hasLowValueAsset = true
 		}
 	}
 	if hasFixedAsset {
@@ -5529,6 +5581,12 @@ func (h *WorkflowHandler) CreatePurchaseEntry(c *gin.Context) {
 	}
 	if hasGeneralAsset {
 		if err := model.EnsureWorkflowTemplateEnabled(model.AssetTypeIT, model.BusinessTypePurchaseEntryGeneral); err != nil {
+			util.BadRequest(c, err.Error())
+			return
+		}
+	}
+	if hasLowValueAsset {
+		if err := model.EnsureWorkflowTemplateEnabled(model.AssetTypeIT, model.BusinessTypePurchaseEntryLowValue); err != nil {
 			util.BadRequest(c, err.Error())
 			return
 		}
@@ -5551,22 +5609,31 @@ func (h *WorkflowHandler) CreatePurchaseEntry(c *gin.Context) {
 		initiatorName = fmt.Sprintf("%d", userID)
 	}
 	// 按部门+资产类型分组，每组创建独立的工作流
+	// flowKind: fixed=固定（含财务建卡）/ low=低值（无财务）/ general=通用
 	type assetTypeGroup struct {
 		DepartmentID int64
 		Location     string
 		IsGeneral    bool
+		FlowKind     string
 		AssetList    []map[string]interface{}
 	}
 	assetGroups := make(map[string]*assetTypeGroup)
 	for _, item := range req.AssetList {
 		isGeneral := item.IsFixedAsset != nil && !*item.IsFixedAsset
+		flowKind := "fixed"
+		if isGeneral {
+			flowKind = "general"
+		} else if !model.IsFixedAssetPrice(item.Price) {
+			flowKind = "low"
+		}
 		location := strings.TrimSpace(item.Location)
-		groupKey := fmt.Sprintf("%d:%s:%v", item.DepartmentID, strings.ToLower(location), isGeneral)
+		groupKey := fmt.Sprintf("%d:%s:%s", item.DepartmentID, strings.ToLower(location), flowKind)
 		if _, exists := assetGroups[groupKey]; !exists {
 			assetGroups[groupKey] = &assetTypeGroup{
 				DepartmentID: item.DepartmentID,
 				Location:     location,
 				IsGeneral:    isGeneral,
+				FlowKind:     flowKind,
 				AssetList:    make([]map[string]interface{}, 0),
 			}
 		}
@@ -5597,10 +5664,13 @@ func (h *WorkflowHandler) CreatePurchaseEntry(c *gin.Context) {
 			}
 			businessType := model.BusinessTypePurchaseEntry
 			groupTotalSteps := 4
-			if group.IsGeneral {
+			switch group.FlowKind {
+			case "general":
 				// 通用资产使用独立的通用资产采购流程，仅4步（无财务建卡）
 				businessType = model.BusinessTypePurchaseEntryGeneral
-				groupTotalSteps = 4
+			case "low":
+				// IT/研发低值资产（1000 ≤ 单价 < 4000）：4步，无财务建卡
+				businessType = model.BusinessTypePurchaseEntryLowValue
 			}
 			deptIDs := []int64{group.DepartmentID}
 			workflow := model.WorkflowInstance{
@@ -5804,6 +5874,50 @@ func findLatestHandledWorkflowStep(workflow *model.WorkflowInstance) *model.Work
 	return latest
 }
 
+// findInitiatorSubmitStep 查找发起人的第 1 步提交记录（撤回后回退到该步骤重新编辑）
+func findInitiatorSubmitStep(workflow *model.WorkflowInstance) *model.WorkflowStep {
+	if workflow == nil || len(workflow.Steps) == 0 {
+		return nil
+	}
+	for i := range workflow.Steps {
+		step := &workflow.Steps[i]
+		if step.StepNo != 1 {
+			continue
+		}
+		if !strings.EqualFold(strings.TrimSpace(step.Action), model.StepActionApprove) {
+			continue
+		}
+		if step.HandlerID != nil && *step.HandlerID == workflow.InitiatorID {
+			return step
+		}
+	}
+	return nil
+}
+
+// workflowHasCreatedAssets 判断流程是否已产生下游资产（资产接收后不可再回退编辑）
+func workflowHasCreatedAssets(workflow *model.WorkflowInstance) bool {
+	if workflow == nil {
+		return false
+	}
+	if workflow.BusinessID > 0 {
+		return true
+	}
+	ensureWorkflowFormDataLoaded(workflow)
+	raw, ok := workflow.FormData["created_asset_ids"]
+	if !ok {
+		return false
+	}
+	switch values := raw.(type) {
+	case []string:
+		return len(values) > 0
+	case []interface{}:
+		return len(values) > 0
+	case []int64:
+		return len(values) > 0
+	}
+	return false
+}
+
 func resolveWorkflowWithdrawMode(workflow *model.WorkflowInstance, userID int64, roles []string) (string, *model.WorkflowStep) {
 	if workflow == nil || userID <= 0 {
 		return "", nil
@@ -5812,6 +5926,11 @@ func resolveWorkflowWithdrawMode(workflow *model.WorkflowInstance, userID int64,
 		return "", nil
 	}
 	if workflow.InitiatorID == userID {
+		// 发起人撤回：单据尚未产生下游资产（未接收/未建档）时回退到第 1 步，
+		// 回到发起人待办供修改后重新提交；已产生下游资产则维持终止（作废）。
+		if stepOne := findInitiatorSubmitStep(workflow); stepOne != nil && !workflowHasCreatedAssets(workflow) {
+			return "rollback", stepOne
+		}
 		return "terminate", nil
 	}
 	latestStep := findLatestHandledWorkflowStep(workflow)
@@ -6013,9 +6132,12 @@ func (h *WorkflowHandler) HandleStep(c *gin.Context) {
 	} else if workflow.BusinessType == model.BusinessTypePurchaseEntry && result.Status == model.WorkflowStatusPending && result.CurrentStep == 3 {
 		message = "资产已创建（闲置状态），等待IT分配"
 		data = buildPurchaseEntryStep2ResponseData(&workflow)
+	} else if workflow.BusinessType == model.BusinessTypePurchaseEntryLowValue && result.Status == model.WorkflowStatusPending && result.CurrentStep == 3 {
+		message = "低值资产已创建（闲置状态），等待IT确认"
+		data = buildPurchaseEntryStep2ResponseData(&workflow)
 	} else if workflow.BusinessType == model.BusinessTypePurchaseEntryGeneral && result.Status == model.WorkflowStatusPending && result.CurrentStep == 3 {
 		message = "资产接收已确认，等待IT确认"
-	} else if workflow.BusinessType == model.BusinessTypePurchaseEntry && result.Status == model.WorkflowStatusPending && result.CurrentStep == 4 {
+	} else if model.IsPurchaseEntryBusinessType(workflow.BusinessType) && result.Status == model.WorkflowStatusPending && result.CurrentStep == 4 {
 		message = "资产已入库（闲置状态），等待采购填写报销单"
 	} else if workflow.BusinessType == model.BusinessTypePurchaseEntryGeneral && result.Status == model.WorkflowStatusPending && result.CurrentStep == 4 {
 		message = "通用资产已入库，等待采购填写报销单"

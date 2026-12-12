@@ -95,6 +95,10 @@ func lifecycleFloat(fd model.FormData, key string) float64 {
 		return float64(value)
 	case int64:
 		return float64(value)
+	case json.Number:
+		// FormData 反序列化使用 UseNumber，JSON 数字会以 json.Number 存储
+		parsed, _ := value.Float64()
+		return parsed
 	case string:
 		var parsed float64
 		_, _ = fmt.Sscanf(strings.TrimSpace(value), "%f", &parsed)
@@ -137,7 +141,7 @@ func completeAdminInboundWorkflow(db *gorm.DB, workflow *model.WorkflowInstance,
 	if workflow == nil {
 		return fmt.Errorf("workflow is nil")
 	}
-	if workflow.BusinessType != model.BusinessTypeAdminInbound {
+	if workflow.BusinessType != model.BusinessTypeAdminInbound && workflow.BusinessType != model.BusinessTypeAdminInboundLowValue {
 		return fmt.Errorf("workflow %s is not admin inbound", workflow.ID)
 	}
 	return workflowActionAtomic(db, func(tx *gorm.DB) error {
@@ -145,6 +149,8 @@ func completeAdminInboundWorkflow(db *gorm.DB, workflow *model.WorkflowInstance,
 		if assetNo == "" {
 			assetNo = fmt.Sprintf("XZ-%d", util.GenerateID())
 		}
+		purchasePrice := lifecycleFloat(workflow.FormData, "purchase_price")
+		assetLevel := model.ResolveAssetLevelWithDB(tx, purchasePrice)
 		asset := model.AdminAsset{
 			ID:             util.GenerateID(),
 			AssetNo:        assetNo,
@@ -152,9 +158,16 @@ func completeAdminInboundWorkflow(db *gorm.DB, workflow *model.WorkflowInstance,
 			Name:           lifecycleString(workflow.FormData, "name"),
 			Brand:          lifecycleString(workflow.FormData, "brand"),
 			Model:          lifecycleString(workflow.FormData, "model"),
+			Color:          lifecycleString(workflow.FormData, "color"),
+			Size:           lifecycleString(workflow.FormData, "size"),
+			Material:       lifecycleString(workflow.FormData, "material"),
+			LocationDetail: lifecycleString(workflow.FormData, "location_detail"),
+			SN:             lifecycleString(workflow.FormData, "sn"),
 			Status:         "idle",
 			Location:       lifecycleString(workflow.FormData, "location"),
-			PurchasePrice:  lifecycleFloat(workflow.FormData, "purchase_price"),
+			PurchasePrice:  purchasePrice,
+			AssetLevel:     assetLevel,
+			IsFixedAsset:   assetLevel == model.AssetLevelFixed,
 			FinanceAssetNo: lifecycleString(workflow.FormData, "finance_asset_no"),
 			OriginalValue:  lifecycleFloat(workflow.FormData, "original_value"),
 			NetValue:       lifecycleFloat(workflow.FormData, "net_value"),

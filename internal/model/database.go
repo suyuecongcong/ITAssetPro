@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"os"
 	"reflect"
 	"strings"
 	"time"
@@ -46,6 +47,9 @@ func InitDB(cfg *config.DatabaseConfig) error {
 
 	// 初始化测试数据
 	if err := initSeedData(); err != nil {
+		if os.Getenv("ITASSETPRO_DEPLOYMENT") != "" {
+			return fmt.Errorf("failed to initialize deployment data: %w", err)
+		}
 		pkglogger.Error("Warning: failed to init seed data:", "error", err)
 
 	}
@@ -195,11 +199,33 @@ func backfillInboundDate() error {
 
 // initSeedData 初始化测试数据
 func initSeedData() error {
+	mode := os.Getenv("ITASSETPRO_DEPLOYMENT")
+	if mode == "" {
+		return seedInitialDatabase(DB, mode)
+	}
+	return DB.Transaction(func(tx *gorm.DB) error { return seedInitialDatabase(tx, mode) })
+}
+
+func seedInitialDatabase(tx *gorm.DB, mode string) error {
 	// 检查是否已有数据
 	var count int64
-	DB.Model(&User{}).Count(&count)
+	if err := tx.Model(&User{}).Count(&count).Error; err != nil {
+		return err
+	}
 	if count > 0 {
 		return nil
+	}
+
+	password := "admin123"
+	if mode != "" {
+		password = os.Getenv("ITASSETPRO_ADMIN_PASSWORD")
+		if len(password) < 12 || len(password) > 72 {
+			return fmt.Errorf("first deployment requires ITASSETPRO_ADMIN_PASSWORD with 12 to 72 bytes")
+		}
+	}
+	adminPasswordHash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return err
 	}
 
 	pkglogger.Info("Initializing seed data...")
@@ -208,29 +234,31 @@ func initSeedData() error {
 
 	// 创建资产类别
 	var categoryCount int64
-	DB.Model(&AssetCategory{}).Count(&categoryCount)
+	if err := tx.Model(&AssetCategory{}).Count(&categoryCount).Error; err != nil {
+		return err
+	}
 	if categoryCount == 0 {
 		for _, cat := range DefaultAssetCategories() {
 			cat.ID = 0
-			if err := DB.Create(&cat).Error; err != nil {
+			if err := tx.Create(&cat).Error; err != nil {
 				return err
 			}
 		}
 	}
 
-	var userCount int64
-	DB.Model(&User{}).Count(&userCount)
-	if userCount == 0 {
-		adminPasswordHash, _ := bcrypt.GenerateFromPassword([]byte("admin123"), bcrypt.DefaultCost)
-		admin := User{ID: 100, Username: "admin", PasswordHash: string(adminPasswordHash), RealName: "系统管理员", Role: RoleAdmin, DepartmentID: nil, Status: UserStatusActive}
-		if err := DB.Create(&admin).Error; err != nil {
-			return err
-		}
+	admin := User{ID: 100, Username: "admin", PasswordHash: string(adminPasswordHash), RealName: "系统管理员", Role: RoleAdmin, DepartmentID: nil, Status: UserStatusActive}
+	if err := tx.Create(&admin).Error; err != nil {
+		return err
+	}
+	if mode == "production" {
+		return nil
 	}
 
 	// 初始化默认待办通知设置
 	var todoSettingCount int64
-	DB.Model(&TodoNotificationSetting{}).Count(&todoSettingCount)
+	if err := tx.Model(&TodoNotificationSetting{}).Count(&todoSettingCount).Error; err != nil {
+		return err
+	}
 	if todoSettingCount == 0 {
 		defaults := []TodoNotificationSetting{
 			{
@@ -249,7 +277,7 @@ func initSeedData() error {
 			},
 		}
 		for _, setting := range defaults {
-			if err := DB.Create(&setting).Error; err != nil {
+			if err := tx.Create(&setting).Error; err != nil {
 				return err
 			}
 		}
@@ -297,7 +325,11 @@ func initSeedData() error {
 		},
 	}
 	for _, asset := range assets {
-		if err := DB.Create(&asset).Error; err != nil {
+		if mode == "test" {
+			asset.ResponsibleUserID = nil
+			asset.ResponsibleDepartmentID = nil
+		}
+		if err := tx.Create(&asset).Error; err != nil {
 			return err
 		}
 	}
@@ -495,6 +527,7 @@ func GetDB() *gorm.DB {
 func registeredModels() []interface{} {
 	return []interface{}{
 		&NewPurchaseAttachment{},
+		&FormDraft{},
 		&User{},
 		&SessionToken{},
 		&Department{},

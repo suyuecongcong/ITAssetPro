@@ -378,6 +378,28 @@ func DefaultWorkflowTemplates() []WorkflowTemplate {
 		},
 		{
 			AssetType:    AssetTypeIT,
+			BusinessType: BusinessTypePurchaseEntryLowValue,
+			Name:         "IT/研发低值资产入库流程",
+			Enabled:      true,
+			Steps: WorkflowTemplateSteps{
+				{StepNo: 1, Role: RolePurchase, Name: "采购申请"},
+				{StepNo: 2, Role: RoleAssetAdmin, Name: "资产接收"},
+				{StepNo: 3, Role: RoleITEngineer, Name: "IT确认"},
+				{StepNo: 4, Role: RolePurchase, Name: "采购报销"},
+			},
+		},
+		{
+			AssetType:    AssetTypeIT,
+			BusinessType: BusinessTypeAssetStatusChange,
+			Name:         "区域资产状态变更流程",
+			Enabled:      true,
+			Steps: WorkflowTemplateSteps{
+				{StepNo: 1, Role: RoleAssetAdmin, Name: "区域管理员发起"},
+				{StepNo: 2, Role: RoleAssetAdmin, Name: "总部确认收货"},
+			},
+		},
+		{
+			AssetType:    AssetTypeIT,
 			BusinessType: BusinessTypePurchaseEntryGeneral,
 			Name:         "通用资产采购入库流程",
 			Enabled:      true,
@@ -398,6 +420,16 @@ func DefaultWorkflowTemplates() []WorkflowTemplate {
 				{StepNo: 1, Role: RolePurchase, Name: "采购申请"},
 				{StepNo: 2, Role: RoleAssetAdmin, Name: "资产接收"},
 				{StepNo: 3, Role: RoleFinance, Name: "财务建卡"},
+			},
+		},
+		{
+			AssetType:    AssetTypeAdmin,
+			BusinessType: BusinessTypeAdminInboundLowValue,
+			Name:         "行政低值资产入库流程",
+			Enabled:      true,
+			Steps: WorkflowTemplateSteps{
+				{StepNo: 1, Role: RolePurchase, Name: "采购申请"},
+				{StepNo: 2, Role: RoleAssetAdmin, Name: "资产接收"},
 			},
 		},
 		{

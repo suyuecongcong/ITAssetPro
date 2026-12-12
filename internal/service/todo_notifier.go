@@ -1343,7 +1343,7 @@ func resolveWorkflowPendingUserIDs(instance *model.WorkflowInstance, role string
 	if delegatedTo := resolveWorkflowDelegatedToUserID(instance, instance.CurrentStep, role); delegatedTo > 0 {
 		return []int64{delegatedTo}
 	}
-	if instance.BusinessType == model.BusinessTypePurchaseEntry && instance.CurrentStep == 4 && role == model.RolePurchase {
+	if model.IsPurchaseEntryBusinessType(instance.BusinessType) && (instance.CurrentStep == 4 || (instance.CurrentStep == 1 && instance.FormData["withdraw_mode"] == "rollback")) && role == model.RolePurchase {
 		if instance.InitiatorID > 0 {
 			return []int64{instance.InitiatorID}
 		}
@@ -1948,6 +1948,14 @@ func (n *TodoNotifier) buildHandleURL(instance *model.WorkflowInstance, role str
 		default:
 			path = fmt.Sprintf("/workflow/%s/admin-inbound", instance.ID)
 		}
+	case model.BusinessTypeAdminInboundLowValue:
+		if instance.CurrentStep == 2 {
+			path = fmt.Sprintf("/workflow/%s/admin-receive", instance.ID)
+		} else {
+			path = fmt.Sprintf("/workflow/%s/admin-inbound", instance.ID)
+		}
+	case model.BusinessTypeAssetStatusChange:
+		path = fmt.Sprintf("/workflow/%s/view", instance.ID)
 	case model.BusinessTypeAdminCheckout:
 		path = fmt.Sprintf("/workflow/%s/admin-checkout", instance.ID)
 	case model.BusinessTypeAdminReturn:
@@ -1987,6 +1995,17 @@ func (n *TodoNotifier) buildHandleURL(instance *model.WorkflowInstance, role str
 			path = fmt.Sprintf("/workflow/%s/purchase-reimbursement", instance.ID)
 		case 5:
 			path = fmt.Sprintf("/workflow/%s/finance-card", instance.ID)
+		default:
+			path = fmt.Sprintf("/workflow/%s/purchase-entry", instance.ID)
+		}
+	case model.BusinessTypePurchaseEntryLowValue:
+		switch instance.CurrentStep {
+		case 2:
+			path = fmt.Sprintf("/workflow/%s/asset-receive", instance.ID)
+		case 3:
+			path = fmt.Sprintf("/workflow/%s/it-assign", instance.ID)
+		case 4:
+			path = fmt.Sprintf("/workflow/%s/purchase-reimbursement", instance.ID)
 		default:
 			path = fmt.Sprintf("/workflow/%s/purchase-entry", instance.ID)
 		}

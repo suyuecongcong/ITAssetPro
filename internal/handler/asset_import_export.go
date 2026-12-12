@@ -108,9 +108,19 @@ var assetExportFieldsDefault = []assetExportField{
 	{Key: "inbound_date", Label: "入库时间"},
 }
 
+// assetExportFieldsExtra 附加可选导出字段：不进入默认导出（保持导出文件可回导），
+// 用户在导出字段选择中勾选后才会出现在导出结果中。
+var assetExportFieldsExtra = []assetExportField{
+	{Key: "asset_level", Label: "资产等级"},
+	{Key: "purchase_price", Label: "单价"},
+}
+
 var assetExportFieldByKey = func() map[string]assetExportField {
-	m := make(map[string]assetExportField, len(assetExportFieldsDefault))
+	m := make(map[string]assetExportField, len(assetExportFieldsDefault)+len(assetExportFieldsExtra))
 	for _, f := range assetExportFieldsDefault {
+		m[f.Key] = f
+	}
+	for _, f := range assetExportFieldsExtra {
 		m[f.Key] = f
 	}
 	return m
@@ -463,6 +473,10 @@ func (h *AssetHandler) ExportData(c *gin.Context) {
 				value = warrantyEnd
 			case "purchase_request_no":
 				value = asset.PurchaseRequestNo
+			case "asset_level":
+				value = model.AssetLevelName(asset.AssetLevel)
+			case "purchase_price":
+				value = asset.PurchasePrice
 			case "finance_asset_no":
 				value = asset.FinanceAssetNo
 			case "original_value":

@@ -340,5 +340,80 @@ function initAssetDetailPage() {
     });
   }
 
+  // 区域资产状态变更（维修/报废寄回总部）
+  const statusChangeBtn = qs("#statusChangeBtn");
+  const statusChangeModal = qs("#statusChangeModal");
+  if (statusChangeBtn && statusChangeModal) {
+    const scType = qs("#statusChangeType");
+    const scTrackingNo = qs("#statusChangeTrackingNo");
+    const scCourier = qs("#statusChangeCourier");
+    const scReason = qs("#statusChangeReason");
+    const scRemark = qs("#statusChangeRemark");
+    const scError = qs("#statusChangeError");
+    const scSubmit = qs("#statusChangeModalSubmit");
+
+    const scSetError = (msg) => {
+      if (!scError) return;
+      if (!msg) {
+        scError.classList.add("hidden");
+        scError.textContent = "";
+        return;
+      }
+      scError.textContent = msg;
+      scError.classList.remove("hidden");
+    };
+    const scOpen = () => {
+      scSetError("");
+      statusChangeModal.classList.remove("hidden");
+      statusChangeModal.classList.add("flex");
+    };
+    const scClose = () => {
+      statusChangeModal.classList.add("hidden");
+      statusChangeModal.classList.remove("flex");
+    };
+
+    statusChangeBtn.addEventListener("click", scOpen);
+    qs("#statusChangeModalClose")?.addEventListener("click", scClose);
+    qs("#statusChangeModalCancel")?.addEventListener("click", scClose);
+
+    if (scSubmit) {
+      scSubmit.addEventListener("click", async () => {
+        const assetId = statusChangeBtn.dataset.assetId;
+        const payload = {
+          change_type: scType ? scType.value : "",
+          tracking_no: scTrackingNo ? scTrackingNo.value.trim() : "",
+          courier: scCourier ? scCourier.value.trim() : "",
+          reason: scReason ? scReason.value.trim() : "",
+          remark: scRemark ? scRemark.value.trim() : "",
+        };
+        if (!payload.tracking_no) {
+          scSetError("请填写邮寄单号");
+          return;
+        }
+        if (!payload.reason) {
+          scSetError("请填写变更原因");
+          return;
+        }
+        scSetError("");
+        scSubmit.disabled = true;
+        try {
+          const { data } = await fetchJSON(`/api/assets/${encodeURIComponent(assetId)}/status-change`, {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          if (!data || data.code !== 0) {
+            throw new Error((data && data.message) || "提交失败");
+          }
+          await modalAlert(data.message || "状态变更已提交");
+          window.location.reload();
+        } catch (err) {
+          scSetError(err.message || "提交失败");
+        } finally {
+          scSubmit.disabled = false;
+        }
+      });
+    }
+  }
+
   loadAssetDetailRecordsFromMaster(assetNo);
 }

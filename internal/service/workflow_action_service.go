@@ -718,7 +718,7 @@ func workflowRoleAdmission(workflow *model.WorkflowInstance, actor ActorContext,
 	if workflow == nil {
 		return false
 	}
-	if workflow.BusinessType == model.BusinessTypePurchaseEntry || workflow.BusinessType == model.BusinessTypePurchaseEntryGeneral {
+	if workflow.BusinessType == model.BusinessTypePurchaseEntry || workflow.BusinessType == model.BusinessTypePurchaseEntryGeneral || workflow.BusinessType == model.BusinessTypePurchaseEntryLowValue {
 		if workflow.CurrentStep == 4 && actor.UserID == workflow.InitiatorID {
 			return true
 		}
@@ -1040,6 +1040,8 @@ func (s *WorkflowActionService) applyBusinessEffects(ctx context.Context, db *go
 	switch workflow.BusinessType {
 	case model.BusinessTypePurchaseEntry:
 		return applyPurchaseWorkflowEffects(ctx, db, actor, workflow, formData, completing)
+	case model.BusinessTypePurchaseEntryLowValue:
+		return applyPurchaseWorkflowEffects(ctx, db, actor, workflow, formData, completing)
 	case model.BusinessTypePurchaseEntryGeneral:
 		if workflow.CurrentStep == 3 {
 			return createGeneralItemsFromWorkflow(db, workflow, actor.UserID)
@@ -1081,6 +1083,14 @@ func (s *WorkflowActionService) applyBusinessEffects(ctx context.Context, db *go
 			return completeGeneralScrapWorkflow(db, workflow, actor.UserID)
 		}
 	case model.BusinessTypeAdminInbound:
+		if completing {
+			return completeAdminInboundWorkflow(db, workflow, actor.UserID)
+		}
+	case model.BusinessTypeAssetStatusChange:
+		if completing {
+			return completeAssetStatusChangeWorkflow(db, workflow, actor.UserID)
+		}
+	case model.BusinessTypeAdminInboundLowValue:
 		if completing {
 			return completeAdminInboundWorkflow(db, workflow, actor.UserID)
 		}

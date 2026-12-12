@@ -5285,6 +5285,8 @@ func (h *AssetHandler) List(c *gin.Context) {
 		respDeptIDStr = departmentIDStr
 	}
 	warrantyScope := strings.TrimSpace(strings.ToLower(c.Query("warranty")))
+	assetLevel := strings.TrimSpace(strings.ToLower(c.Query("asset_level")))
+	isFixed := strings.TrimSpace(c.Query("is_fixed"))
 	anomalyOnly := strings.TrimSpace(c.Query("anomaly_only")) == "1"
 	userID := middleware.GetCurrentUserID(c)
 	canViewAnomalies := canViewAssetAnomalies(c)
@@ -5309,6 +5311,16 @@ func (h *AssetHandler) List(c *gin.Context) {
 	}
 	if category != "" {
 		query = query.Where("category = ?", category)
+	}
+	switch assetLevel {
+	case model.AssetLevelFixed, model.AssetLevelLowValue:
+		query = query.Where("asset_level = ?", assetLevel)
+	}
+	switch isFixed {
+	case "1", "true":
+		query = query.Where("is_fixed_asset = ?", true)
+	case "0", "false":
+		query = query.Where("is_fixed_asset = ?", false)
 	}
 	if printType == model.PrintTypeAssetLabel {
 		switch printStatus {

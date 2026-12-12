@@ -81,8 +81,8 @@ func resolveWorkflowStepAssigneeUserIDsWithFacts(instance *WorkflowInstance, fac
 	}
 
 	switch instance.BusinessType {
-	case BusinessTypePurchaseEntry, BusinessTypePurchaseEntryGeneral:
-		if instance.CurrentStep == 4 {
+	case BusinessTypePurchaseEntry, BusinessTypePurchaseEntryGeneral, BusinessTypePurchaseEntryLowValue:
+		if instance.CurrentStep == 4 || (instance.CurrentStep == 1 && workflowPolicyString(instance.FormData["withdraw_mode"]) == "rollback") {
 			return workflowPolicyUniqueIDs([]int64{instance.InitiatorID}), true
 		}
 	case BusinessTypeTransfer:

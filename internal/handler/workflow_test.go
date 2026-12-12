@@ -837,7 +837,7 @@ func TestCreatePurchaseEntryUsesStorageLocationRoleAssignments(t *testing.T) {
 				"category":            "NB",
 				"name":                "地点路由笔记本",
 				"quantity":            1,
-				"price":               1000,
+				"price":               5000,
 				"purchase_request_no": "PR-LOCATION-001",
 				"warranty_years":      3,
 				"is_fixed_asset":      true,
@@ -1929,10 +1929,10 @@ func TestAdminAssetFullLifecycleWorkflowApproval(t *testing.T) {
 		"brand":            "测试品牌",
 		"model":            "A1",
 		"location":         "行政仓库",
-		"purchase_price":   800.0,
+		"purchase_price":   5000.0,
 		"finance_asset_no": "FIN-XZ-FULL-001",
-		"original_value":   800.0,
-		"net_value":        800.0,
+		"original_value":   5000.0,
+		"net_value":        5000.0,
 	}, setLifecycleUserContext(1702, model.RoleAssetAdmin), NewAdminAssetHandler().CreateInboundWorkflow)
 	inbound := latestWorkflowByType(t, db, model.BusinessTypeAdminInbound)
 	approveWorkflowStep(t, inbound.ID, 1702, model.RoleAssetAdmin, map[string]interface{}{"receive_note": "已接收"})
@@ -1981,6 +1981,80 @@ func TestAdminAssetFullLifecycleWorkflowApproval(t *testing.T) {
 	db.First(&asset, asset.ID)
 	if asset.Status != "scrapped" {
 		t.Fatalf("admin asset status after scrap = %s, want scrapped", asset.Status)
+	}
+}
+
+// 单价低于固定资产阈值（默认 4000）的 IT/研发资产应流转到低值入库流程（4 步，无财务建卡）
+func TestCreatePurchaseEntryRoutesLowValueByPrice(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := withAssetLifecycleTestDB(t)
+	deptID := int64(2301)
+	createLifecycleDeptAndUsers(t, db, deptID, "低值路由测试部",
+		lifecycleUser(2302, "lv_asset_admin", model.RoleAssetAdmin, deptID),
+		lifecycleUser(2303, "lv_it_engineer", model.RoleITEngineer, deptID),
+		lifecycleUser(2304, "lv_finance", model.RoleFinance, deptID),
+		lifecycleUser(2305, "lv_purchase", model.RolePurchase, deptID),
+	)
+	for _, assignment := range []model.DepartmentRoleAssignment{
+		{ID: 23021, DepartmentID: deptID, UserID: 2302, Role: model.RoleAssetAdmin},
+		{ID: 23031, DepartmentID: deptID, UserID: 2303, Role: model.RoleITEngineer},
+		{ID: 23041, DepartmentID: deptID, UserID: 2304, Role: model.RoleFinance},
+	} {
+		if err := db.Create(&assignment).Error; err != nil {
+			t.Fatalf("create department assignment: %v", err)
+		}
+	}
+
+	payload := map[string]interface{}{
+		"contract_name": "低值路由合同", "contract_no": "HT-LV-001",
+		"supplier": "测试供应商", "supplier_address": "上海", "supplier_contact": "张三", "supplier_phone": "13800000000",
+		"check_appearance": "通过", "check_attachment": "通过", "check_config": "通过", "check_safety": "通过",
+		"check_aftersale": "通过", "check_function": "通过", "check_performance": "通过", "check_compatibility": "通过", "check_other": "通过",
+		"asset_list": []map[string]interface{}{
+			{
+				"department_id": deptID, "category": "NB", "name": "低值路由笔记本",
+				"quantity": 1, "price": 2000, "purchase_request_no": "PR-LV-001",
+				"warranty_years": 1, "is_fixed_asset": true, "brand": "Lenovo", "model": "X1",
+			},
+		},
+	}
+	callJSONHandler(t, http.MethodPost, "/api/workflow/purchase-entry", payload, setLifecycleUserContext(2305, model.RolePurchase), NewWorkflowHandler().CreatePurchaseEntry)
+	workflow := latestWorkflowByType(t, db, model.BusinessTypePurchaseEntryLowValue)
+	if workflow.TotalSteps != 4 {
+		t.Fatalf("low value purchase workflow total_steps = %d, want 4（无财务建卡）", workflow.TotalSteps)
+	}
+}
+
+// 行政资产按单价分流：1000 ≤ 单价 < 4000 走行政低值入库（2 步，无财务建卡），完成后资产等级为低值
+func TestAdminInboundRoutesLowValueByPrice(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := withAssetLifecycleTestDB(t)
+	deptID := int64(2401)
+	createLifecycleDeptAndUsers(t, db, deptID, "行政低值测试部",
+		lifecycleUser(2402, "admin_lv_asset_admin", model.RoleAssetAdmin, deptID),
+	)
+
+	callJSONHandler(t, http.MethodPost, "/api/admin-assets/inbound-workflow", map[string]interface{}{
+		"asset_no": "XZ-LV-001", "category": "furniture", "name": "低值办公桌",
+		"location": "行政仓库", "purchase_price": 2000.0,
+	}, setLifecycleUserContext(2402, model.RoleAssetAdmin), NewAdminAssetHandler().CreateInboundWorkflow)
+	workflow := latestWorkflowByType(t, db, model.BusinessTypeAdminInboundLowValue)
+	if workflow.TotalSteps != 2 {
+		t.Fatalf("admin low value workflow total_steps = %d, want 2（无财务建卡）", workflow.TotalSteps)
+	}
+
+	// 建单时已自动完成第 1 步（采购申请），此处审批第 2 步（资产接收）后流程完成
+	approveWorkflowStep(t, workflow.ID, 2402, model.RoleAssetAdmin, map[string]interface{}{"receive_note": "已接收"})
+
+	var asset model.AdminAsset
+	if err := db.Where("asset_no = ?", "XZ-LV-001").First(&asset).Error; err != nil {
+		t.Fatalf("load admin low value asset: %v", err)
+	}
+	if asset.Status != "idle" {
+		t.Fatalf("admin low value asset status = %s, want idle", asset.Status)
+	}
+	if asset.AssetLevel != model.AssetLevelLowValue || asset.IsFixedAsset {
+		t.Fatalf("admin low value asset level = %q is_fixed = %v, want low_value/false", asset.AssetLevel, asset.IsFixedAsset)
 	}
 }
 

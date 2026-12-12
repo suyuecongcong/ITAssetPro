@@ -129,8 +129,18 @@ function initAssetsListPage() {
     { key: "invoice_no", label: "发票号" },
   ];
 
+  // 附加可选导出字段：默认不勾选（勾选后导出的文件不支持直接回导）
+  const EXPORT_FIELDS_EXTRA = [
+    { key: "asset_level", label: "资产等级" },
+    { key: "purchase_price", label: "单价" },
+  ];
+  const EXPORT_FIELDS_ALL = [...EXPORT_FIELDS_DEFAULT, ...EXPORT_FIELDS_EXTRA];
+
   const exportFieldsState = {
-    fields: EXPORT_FIELDS_DEFAULT.map((f) => ({ ...f, selected: true })),
+    fields: [
+      ...EXPORT_FIELDS_DEFAULT.map((f) => ({ ...f, selected: true })),
+      ...EXPORT_FIELDS_EXTRA.map((f) => ({ ...f, selected: false })),
+    ],
     draggingKey: null,
   };
   const importBtn = qs("#btnImport");
@@ -321,7 +331,7 @@ function initAssetsListPage() {
       const ordered = [];
       saved.forEach((f) => {
         const key = String(f.key);
-        const def = EXPORT_FIELDS_DEFAULT.find((d) => d.key === key);
+        const def = EXPORT_FIELDS_ALL.find((d) => d.key === key);
         if (def) {
           ordered.push({ ...def, selected: map.get(key) });
         }
@@ -329,6 +339,11 @@ function initAssetsListPage() {
       EXPORT_FIELDS_DEFAULT.forEach((def) => {
         if (!map.has(def.key)) {
           ordered.push({ ...def, selected: true });
+        }
+      });
+      EXPORT_FIELDS_EXTRA.forEach((def) => {
+        if (!map.has(def.key)) {
+          ordered.push({ ...def, selected: false });
         }
       });
       exportFieldsState.fields = ordered;
@@ -747,6 +762,7 @@ function initAssetsListPage() {
     "warranty_end_date",
     "purchase_request_no",
     "finance_asset_no",
+    "asset_level",
     "original_value",
     "net_value",
     "invoice_no",
@@ -1141,6 +1157,13 @@ function initAssetsListPage() {
       }
       const statusEl = clone.querySelector('[data-field="status"]');
       if (statusEl) statusEl.innerHTML = `<span class="px-2 py-1 text-xs rounded-full ${statusClass}">${escapeHTML(statusName)}</span>`;
+      const levelEl = clone.querySelector('[data-field="asset_level"]');
+      if (levelEl) {
+        const levelName = asset.asset_level === "fixed" ? "固定资产" : asset.asset_level === "low_value" ? "低值资产" : "-";
+        levelEl.innerHTML = asset.asset_level
+          ? `<span class="px-2 py-1 text-xs rounded-full ${asset.asset_level === "fixed" ? "bg-indigo-100 text-indigo-800" : "bg-gray-100 text-gray-600"}">${levelName}</span>`
+          : '<span class="text-sm text-gray-400">-</span>';
+      }
       if (canViewAssetAnomalies) {
         const anomalyHTML = hasAnomaly
           ? anomalyLabels.map((label, index) => {
@@ -1757,7 +1780,10 @@ function initAssetsListPage() {
   }
   if (exportFieldsResetDefaultBtn) {
     exportFieldsResetDefaultBtn.addEventListener("click", () => {
-      exportFieldsState.fields = EXPORT_FIELDS_DEFAULT.map((f) => ({ ...f, selected: true }));
+      exportFieldsState.fields = [
+        ...EXPORT_FIELDS_DEFAULT.map((f) => ({ ...f, selected: true })),
+        ...EXPORT_FIELDS_EXTRA.map((f) => ({ ...f, selected: false })),
+      ];
       persistExportFieldsState();
       renderExportFieldsList();
     });

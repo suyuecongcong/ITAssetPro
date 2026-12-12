@@ -1063,6 +1063,9 @@ type dashboardFlowRow struct {
 	AssetNo         string    `gorm:"column:asset_no"`
 	AssetName       string    `gorm:"column:asset_name"`
 	AssetStatus     string    `gorm:"column:asset_status"`
+	AssetLevel      string    `gorm:"column:asset_level"`
+	PurchasePrice   float64   `gorm:"column:purchase_price"`
+	FinanceAssetNo  string    `gorm:"column:finance_asset_no"`
 	ResponsibleName string    `gorm:"column:responsible_name"`
 	DepartmentName  string    `gorm:"column:department_name"`
 	FromUserName    string    `gorm:"column:from_user_name"`
@@ -1099,15 +1102,20 @@ type DashboardInOutRecord struct {
 }
 
 type DashboardReceiveReturnRecord struct {
-	FlowID      int64  `json:"flow_id"`
-	CreatedAt   string `json:"created_at"`
-	FlowType    string `json:"flow_type"`
-	AssetNo     string `json:"asset_no"`
-	AssetName   string `json:"asset_name"`
-	FromUser    string `json:"from_user"`
-	ToUser      string `json:"to_user"`
-	Operator    string `json:"operator"`
-	Description string `json:"description"`
+	FlowID         int64   `json:"flow_id"`
+	CreatedAt      string  `json:"created_at"`
+	FlowType       string  `json:"flow_type"`
+	AssetType      string  `json:"asset_type"`
+	AssetNo        string  `json:"asset_no"`
+	AssetName      string  `json:"asset_name"`
+	AssetLevel     string  `json:"asset_level"`
+	PurchasePrice  float64 `json:"purchase_price"`
+	FinanceAssetNo string  `json:"finance_asset_no"`
+	Department     string  `json:"department"`
+	FromUser       string  `json:"from_user"`
+	ToUser         string  `json:"to_user"`
+	Operator       string  `json:"operator"`
+	Description    string  `json:"description"`
 }
 
 type DashboardScrapRecord struct {
@@ -1191,6 +1199,24 @@ func resolveDashboardRecordRange(c *gin.Context) dashboardRecordRange {
 	now := time.Now().In(loc)
 	defaultEnd := now
 	defaultStart := now.AddDate(0, 0, -30)
+
+	// 支持按月快捷导出：month=YYYY-MM 优先于 start/end
+	if month := strings.TrimSpace(c.Query("month")); month != "" {
+		if t, err := time.ParseInLocation("2006-01", month, loc); err == nil {
+			startDate := time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, loc)
+			endExclusive := startDate.AddDate(0, 1, 0)
+			endDate := endExclusive.AddDate(0, 0, -1)
+			return dashboardRecordRange{
+				Start:        startDate,
+				End:          endDate,
+				StartText:    startDate.Format("2006-01-02"),
+				EndText:      endDate.Format("2006-01-02"),
+				FileStart:    startDate.Format("200601"),
+				FileEnd:      startDate.Format("200601"),
+				EndExclusive: endExclusive,
+			}
+		}
+	}
 
 	parseDate := func(raw string) (time.Time, bool) {
 		raw = strings.TrimSpace(raw)
@@ -1415,12 +1441,21 @@ func queryDashboardInOutRecords(c *gin.Context, limit int) ([]DashboardInOutReco
 
 func queryDashboardReceiveReturnRecords(c *gin.Context, limit int) ([]DashboardReceiveReturnRecord, int64, dashboardRecordRange, error) {
 	rng := resolveDashboardRecordRange(c)
-	types := []string{model.ITFlowTypeOutbound, model.ITFlowTypeOutbound, model.ITFlowTypeOutbound, model.ITFlowTypeReturn, model.ITFlowTypeReturn}
+	// type=receive 仅领用（出库），type=return 仅归还，默认全部
+	recordType := strings.TrimSpace(strings.ToLower(c.Query("type")))
+	types := []string{model.ITFlowTypeOutbound, model.ITFlowTypeReturn}
+	switch recordType {
+	case "receive":
+		types = []string{model.ITFlowTypeOutbound}
+	case "return":
+		types = []string{model.ITFlowTypeReturn}
+	}
 	query := model.DB.Table("it_asset_flows").
 		Joins("LEFT JOIN it_assets a ON a.id = it_asset_flows.asset_id").
 		Joins("LEFT JOIN users fu ON fu.id = it_asset_flows.from_user_id").
 		Joins("LEFT JOIN users tu ON tu.id = it_asset_flows.to_user_id").
 		Joins("LEFT JOIN users op ON op.id = it_asset_flows.operator_id").
+		Joins("LEFT JOIN departments dp ON dp.id = a.responsible_department_id").
 		Where("it_asset_flows.flow_type IN ?", types).
 		Where("it_asset_flows.created_at >= ? AND it_asset_flows.created_at < ?", rng.Start, rng.EndExclusive)
 	query = applyDashboardFlowScope(c, query)
@@ -1445,8 +1480,11 @@ func queryDashboardReceiveReturnRecords(c *gin.Context, limit int) ([]DashboardR
 			COALESCE(a.asset_no, '') AS asset_no,
 			COALESCE(a.name, '') AS asset_name,
 			COALESCE(a.status, '') AS asset_status,
+			COALESCE(a.asset_level, '') AS asset_level,
+			COALESCE(a.purchase_price, 0) AS purchase_price,
+			COALESCE(a.finance_asset_no, '') AS finance_asset_no,
+			COALESCE(dp.name, '') AS department_name,
 			'' AS responsible_name,
-			'' AS department_name,
 			COALESCE(fu.real_name, fu.username, '') AS from_user_name,
 			COALESCE(tu.real_name, tu.username, '') AS to_user_name,
 			COALESCE(op.real_name, op.username, '') AS operator_name`).
@@ -1459,18 +1497,132 @@ func queryDashboardReceiveReturnRecords(c *gin.Context, limit int) ([]DashboardR
 	items := make([]DashboardReceiveReturnRecord, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, DashboardReceiveReturnRecord{
-			FlowID:      row.FlowID,
-			CreatedAt:   formatDashboardDateTime(row.CreatedAt),
-			FlowType:    dashboardFlowTypeName(row.FlowType, row.Reason),
-			AssetNo:     row.AssetNo,
-			AssetName:   row.AssetName,
-			FromUser:    row.FromUserName,
-			ToUser:      row.ToUserName,
-			Operator:    row.OperatorName,
-			Description: dashboardMergeDescription(row.Reason, row.Remark),
+			FlowID:         row.FlowID,
+			CreatedAt:      formatDashboardDateTime(row.CreatedAt),
+			FlowType:       dashboardFlowTypeName(row.FlowType, row.Reason),
+			AssetType:      "IT资产",
+			AssetNo:        row.AssetNo,
+			AssetName:      row.AssetName,
+			AssetLevel:     model.AssetLevelName(row.AssetLevel),
+			PurchasePrice:  row.PurchasePrice,
+			FinanceAssetNo: row.FinanceAssetNo,
+			Department:     row.DepartmentName,
+			FromUser:       row.FromUserName,
+			ToUser:         row.ToUserName,
+			Operator:       row.OperatorName,
+			Description:    dashboardMergeDescription(row.Reason, row.Remark),
 		})
 	}
+
+	// 行政资产领用（下发）/归还流水合并进同一记录表，供财务统一对账
+	adminItems, adminTotal, err := queryAdminReceiveReturnRecords(c, rng, recordType, limit)
+	if err != nil {
+		return nil, 0, rng, err
+	}
+	total += adminTotal
+	items = append(items, adminItems...)
+	sort.SliceStable(items, func(i, j int) bool { return items[i].CreatedAt > items[j].CreatedAt })
+	if limit > 0 && len(items) > limit {
+		items = items[:limit]
+	}
 	return items, total, rng, nil
+}
+
+// queryAdminReceiveReturnRecords 查询行政资产领用（checkout）/归还（return）流水
+func queryAdminReceiveReturnRecords(c *gin.Context, rng dashboardRecordRange, recordType string, limit int) ([]DashboardReceiveReturnRecord, int64, error) {
+	flowTypes := []string{"checkout", "return"}
+	switch recordType {
+	case "receive":
+		flowTypes = []string{"checkout"}
+	case "return":
+		flowTypes = []string{"return"}
+	}
+	query := model.DB.Table("admin_asset_flows").
+		Joins("LEFT JOIN admin_assets a ON a.id = admin_asset_flows.asset_id").
+		Joins("LEFT JOIN users fu ON fu.id = admin_asset_flows.from_user_id").
+		Joins("LEFT JOIN users tu ON tu.id = admin_asset_flows.to_user_id").
+		Joins("LEFT JOIN users op ON op.id = admin_asset_flows.operator_id").
+		Joins("LEFT JOIN departments dp ON dp.id = a.responsible_dept_id").
+		Where("admin_asset_flows.flow_type IN ?", flowTypes).
+		Where("admin_asset_flows.created_at >= ? AND admin_asset_flows.created_at < ?", rng.Start, rng.EndExclusive)
+	if !canViewAllAssets(c) {
+		userID := middleware.GetCurrentUserID(c)
+		if userID <= 0 {
+			return nil, 0, nil
+		}
+		query = query.Where("(admin_asset_flows.from_user_id = ? OR admin_asset_flows.to_user_id = ? OR admin_asset_flows.operator_id = ? OR a.responsible_user_id = ?)", userID, userID, userID, userID)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+
+	type adminFlowRow struct {
+		FlowID         int64     `gorm:"column:flow_id"`
+		FlowType       string    `gorm:"column:flow_type"`
+		Reason         string    `gorm:"column:reason"`
+		Remark         string    `gorm:"column:remark"`
+		CreatedAt      time.Time `gorm:"column:created_at"`
+		AssetNo        string    `gorm:"column:asset_no"`
+		AssetName      string    `gorm:"column:asset_name"`
+		AssetLevel     string    `gorm:"column:asset_level"`
+		PurchasePrice  float64   `gorm:"column:purchase_price"`
+		FinanceAssetNo string    `gorm:"column:finance_asset_no"`
+		DepartmentName string    `gorm:"column:department_name"`
+		FromUserName   string    `gorm:"column:from_user_name"`
+		ToUserName     string    `gorm:"column:to_user_name"`
+		OperatorName   string    `gorm:"column:operator_name"`
+	}
+	var rows []adminFlowRow
+	if err := query.
+		Select(`
+			admin_asset_flows.id AS flow_id,
+			admin_asset_flows.flow_type,
+			admin_asset_flows.reason,
+			admin_asset_flows.remark,
+			admin_asset_flows.created_at,
+			COALESCE(a.asset_no, '') AS asset_no,
+			COALESCE(a.name, '') AS asset_name,
+			COALESCE(a.asset_level, '') AS asset_level,
+			COALESCE(a.purchase_price, 0) AS purchase_price,
+			COALESCE(a.finance_asset_no, '') AS finance_asset_no,
+			COALESCE(dp.name, '') AS department_name,
+			COALESCE(fu.real_name, fu.username, '') AS from_user_name,
+			COALESCE(tu.real_name, tu.username, '') AS to_user_name,
+			COALESCE(op.real_name, op.username, '') AS operator_name`).
+		Order("admin_asset_flows.created_at DESC").
+		Scan(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+
+	items := make([]DashboardReceiveReturnRecord, 0, len(rows))
+	for _, row := range rows {
+		typeName := "领用"
+		if row.FlowType == "return" {
+			typeName = "归还"
+		}
+		items = append(items, DashboardReceiveReturnRecord{
+			FlowID:         row.FlowID,
+			CreatedAt:      formatDashboardDateTime(row.CreatedAt),
+			FlowType:       typeName,
+			AssetType:      "行政资产",
+			AssetNo:        row.AssetNo,
+			AssetName:      row.AssetName,
+			AssetLevel:     model.AssetLevelName(row.AssetLevel),
+			PurchasePrice:  row.PurchasePrice,
+			FinanceAssetNo: row.FinanceAssetNo,
+			Department:     row.DepartmentName,
+			FromUser:       row.FromUserName,
+			ToUser:         row.ToUserName,
+			Operator:       row.OperatorName,
+			Description:    dashboardMergeDescription(row.Reason, row.Remark),
+		})
+	}
+	return items, total, nil
 }
 
 func queryDashboardScrapRecords(c *gin.Context, limit int) ([]DashboardScrapRecord, int64, dashboardRecordRange, error) {
@@ -1719,12 +1871,23 @@ func (h *DashboardHandler) ExportReceiveReturnRecords(c *gin.Context) {
 		util.InternalError(c, "查询领用归还记录失败: "+err.Error())
 		return
 	}
-	headers := []string{"时间", "类型", "资产编码", "资产名称", "移交人", "接收人", "操作人", "说明"}
+	headers := []string{"时间", "类型", "资产类别", "资产编码", "资产名称", "资产等级", "单价", "财务资产编号", "所属部门", "移交人", "接收人", "操作人", "说明"}
 	rows := make([][]interface{}, 0, len(items))
 	for _, item := range items {
-		rows = append(rows, []interface{}{item.CreatedAt, item.FlowType, item.AssetNo, item.AssetName, item.FromUser, item.ToUser, item.Operator, item.Description})
+		rows = append(rows, []interface{}{item.CreatedAt, item.FlowType, item.AssetType, item.AssetNo, item.AssetName, item.AssetLevel, item.PurchasePrice, item.FinanceAssetNo, item.Department, item.FromUser, item.ToUser, item.Operator, item.Description})
 	}
-	writeDashboardRecordsExcel(c, "领用归还记录", fmt.Sprintf("领用归还记录_%s_%s.xlsx", rng.FileStart, rng.FileEnd), headers, rows)
+	titlePrefix := "领用归还记录"
+	switch strings.TrimSpace(strings.ToLower(c.Query("type"))) {
+	case "receive":
+		titlePrefix = "领用记录"
+	case "return":
+		titlePrefix = "归还记录"
+	}
+	fileTag := fmt.Sprintf("%s_%s", rng.FileStart, rng.FileEnd)
+	if rng.FileStart == rng.FileEnd {
+		fileTag = rng.FileStart
+	}
+	writeDashboardRecordsExcel(c, titlePrefix, fmt.Sprintf("%s_%s.xlsx", titlePrefix, fileTag), headers, rows)
 }
 
 // GetScrapRecords 获取报废记录

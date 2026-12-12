@@ -28,6 +28,13 @@
         <div class="mb-6 flex items-center justify-between gap-4">
             <a href="/assets" class="text-blue-600 hover:text-blue-800">&larr; 返回列表</a>
             <div class="flex items-center gap-3">
+                {{if and (hasAnyRole .roles "admin" "asset_admin") (ne .asset.Status "scrapped") (ne .asset.Status "disposed") (ne .asset.Status "in_transit")}}
+                <button id="statusChangeBtn"
+                        data-asset-id="{{.asset.ID}}"
+                        data-asset-no="{{.asset.AssetNo}}"
+                        data-asset-name="{{.asset.Name}}"
+                        class="px-4 py-2 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 text-sm">状态变更</button>
+                {{end}}
                 {{if and .asset.PendingUser (eq .asset.PendingUser.ID .user.ID)}}
                 <button id="acceptAssetBtn" data-asset-id="{{.asset.ID}}" class="px-4 py-2 rounded-lg border border-emerald-200 text-emerald-600 hover:bg-emerald-50 text-sm">接受资产</button>
                 {{end}}
@@ -235,6 +242,54 @@
             <div class="modal-footer">
                 <button id="returnModalCancel" class="btn btn-secondary">取消</button>
                 <button id="returnModalSubmit" class="btn btn-success disabled:opacity-50">提交</button>
+            </div>
+        </div>
+    </div>
+    <div id="statusChangeModal" class="modal-overlay hidden items-center justify-center">
+        <div class="modal-panel modal-panel-md">
+            <div class="modal-header">
+                <div class="min-w-0">
+                    <h3 class="modal-title">资产状态变更</h3>
+                    <p class="modal-subtitle">区域资产维修/报废寄回总部，提交后资产进入“寄回中”，待总部确认收货。</p>
+                </div>
+                <button id="statusChangeModalClose" class="modal-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="space-y-3">
+                    <div>
+                        <label class="form-label">当前资产</label>
+                        <p id="statusChangeAssetSummary" class="text-sm font-medium text-gray-900">{{$assetSummary}}</p>
+                    </div>
+                    <div>
+                        <label class="form-label">变更类型 <span class="text-red-500">*</span></label>
+                        <select id="statusChangeType" class="form-select w-full">
+                            <option value="repair_return">维修寄回</option>
+                            <option value="scrap_return">报废寄回</option>
+                            <option value="other">其他</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">邮寄单号 <span class="text-red-500">*</span></label>
+                        <input id="statusChangeTrackingNo" type="text" class="form-input" placeholder="请输入快递单号" />
+                    </div>
+                    <div>
+                        <label class="form-label">快递公司</label>
+                        <input id="statusChangeCourier" type="text" class="form-input" placeholder="例如：顺丰速运（可选）" />
+                    </div>
+                    <div>
+                        <label class="form-label">变更原因 <span class="text-red-500">*</span></label>
+                        <textarea id="statusChangeReason" rows="3" class="form-textarea" placeholder="请说明维修/报废等原因"></textarea>
+                    </div>
+                    <div>
+                        <label class="form-label">备注（可选）</label>
+                        <textarea id="statusChangeRemark" rows="2" class="form-textarea" placeholder="其他补充说明"></textarea>
+                    </div>
+                    <div id="statusChangeError" class="alert alert-error hidden"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="statusChangeModalCancel" class="btn btn-secondary">取消</button>
+                <button id="statusChangeModalSubmit" class="btn btn-primary disabled:opacity-50">提交变更</button>
             </div>
         </div>
     </div>

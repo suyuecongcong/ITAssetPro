@@ -20,6 +20,8 @@ type AdminAsset struct {
 	PurchasePrice     float64        `gorm:"type:decimal(12,2)" json:"purchase_price"`
 	SupplierID        *int64         `gorm:"index" json:"supplier_id"`
 	FinanceAssetNo    string         `gorm:"size:50" json:"finance_asset_no"`
+	IsFixedAsset      bool           `gorm:"not null;default:false;index" json:"is_fixed_asset"`
+	AssetLevel        string         `gorm:"size:20;index" json:"asset_level"`
 	OriginalValue     float64        `gorm:"type:decimal(12,2)" json:"original_value"`
 	NetValue          float64        `gorm:"type:decimal(12,2)" json:"net_value"`
 	Status            string         `gorm:"size:20;not null;default:idle;index" json:"status"`

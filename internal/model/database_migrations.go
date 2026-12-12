@@ -234,7 +234,87 @@ func databaseMigrations() []databaseMigration {
 			SQLiteStatements:   []string{"SELECT 1"},
 			PostgresStatements: []string{"ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS wecom_departed_at TIMESTAMPTZ"},
 		},
+		{
+			Version:            202612060001,
+			Name:               "add_asset_level_flags",
+			SQLitePreApplyName: "add_asset_level_columns_and_backfill",
+			SQLitePreApply:     migrateSQLiteAssetLevelColumns,
+			SQLiteStatements:   []string{"SELECT 1"},
+			PostgresStatements: []string{
+				"ALTER TABLE IF EXISTS it_assets ADD COLUMN IF NOT EXISTS is_fixed_asset BOOLEAN NOT NULL DEFAULT false",
+				"ALTER TABLE IF EXISTS it_assets ADD COLUMN IF NOT EXISTS asset_level VARCHAR(20)",
+				"ALTER TABLE IF EXISTS admin_assets ADD COLUMN IF NOT EXISTS is_fixed_asset BOOLEAN NOT NULL DEFAULT false",
+				"ALTER TABLE IF EXISTS admin_assets ADD COLUMN IF NOT EXISTS asset_level VARCHAR(20)",
+				// 回填需兼容仅有早期精简列的历史表：按列是否存在分别回填
+				`DO $$ BEGIN
+					IF to_regclass('it_assets') IS NOT NULL THEN
+						IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'it_assets' AND column_name = 'finance_asset_no') THEN
+							UPDATE it_assets SET is_fixed_asset = true, asset_level = 'fixed' WHERE finance_asset_no IS NOT NULL AND finance_asset_no <> '';
+						END IF;
+						IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'it_assets' AND column_name = 'purchase_price') THEN
+							UPDATE it_assets SET is_fixed_asset = true, asset_level = 'fixed' WHERE is_fixed_asset = false AND purchase_price >= 4000;
+							UPDATE it_assets SET asset_level = 'low_value' WHERE is_fixed_asset = false AND purchase_price >= 1000 AND purchase_price < 4000;
+						END IF;
+					END IF;
+				END $$`,
+				`DO $$ BEGIN
+					IF to_regclass('admin_assets') IS NOT NULL THEN
+						IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'admin_assets' AND column_name = 'finance_asset_no') THEN
+							UPDATE admin_assets SET is_fixed_asset = true, asset_level = 'fixed' WHERE finance_asset_no IS NOT NULL AND finance_asset_no <> '';
+						END IF;
+						IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'admin_assets' AND column_name = 'purchase_price') THEN
+							UPDATE admin_assets SET is_fixed_asset = true, asset_level = 'fixed' WHERE is_fixed_asset = false AND purchase_price >= 4000;
+							UPDATE admin_assets SET asset_level = 'low_value' WHERE is_fixed_asset = false AND purchase_price >= 1000 AND purchase_price < 4000;
+						END IF;
+					END IF;
+				END $$`,
+			},
+		},
 	}
+}
+
+// migrateSQLiteAssetLevelColumns 为 it_assets / admin_assets 补充资产等级列并回填存量数据。
+// 需兼容仅有早期精简列（id/asset_no/sn 等）的历史表：表或参照列不存在时跳过对应回填。
+func migrateSQLiteAssetLevelColumns(db *gorm.DB) error {
+	ensureColumns := func(modelPtr interface{}) error {
+		if !db.Migrator().HasColumn(modelPtr, "IsFixedAsset") {
+			if err := db.Migrator().AddColumn(modelPtr, "IsFixedAsset"); err != nil {
+				return err
+			}
+		}
+		if !db.Migrator().HasColumn(modelPtr, "AssetLevel") {
+			if err := db.Migrator().AddColumn(modelPtr, "AssetLevel"); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	backfill := func(modelPtr interface{}, table string) error {
+		if !db.Migrator().HasTable(modelPtr) {
+			return nil
+		}
+		if err := ensureColumns(modelPtr); err != nil {
+			return err
+		}
+		if db.Migrator().HasColumn(modelPtr, "FinanceAssetNo") {
+			if err := db.Exec(fmt.Sprintf("UPDATE %s SET is_fixed_asset = 1, asset_level = 'fixed' WHERE finance_asset_no IS NOT NULL AND finance_asset_no <> ''", table)).Error; err != nil {
+				return err
+			}
+		}
+		if db.Migrator().HasColumn(modelPtr, "PurchasePrice") {
+			if err := db.Exec(fmt.Sprintf("UPDATE %s SET is_fixed_asset = 1, asset_level = 'fixed' WHERE is_fixed_asset = 0 AND purchase_price >= 4000", table)).Error; err != nil {
+				return err
+			}
+			if err := db.Exec(fmt.Sprintf("UPDATE %s SET asset_level = 'low_value' WHERE is_fixed_asset = 0 AND purchase_price >= 1000 AND purchase_price < 4000", table)).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := backfill(&ITAsset{}, "it_assets"); err != nil {
+		return err
+	}
+	return backfill(&AdminAsset{}, "admin_assets")
 }
 
 func migrateSQLiteAIToolReviewReason(db *gorm.DB) error {

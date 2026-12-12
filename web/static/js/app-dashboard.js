@@ -1458,6 +1458,28 @@ function initDashboardPage() {
         window.location.href = `/api/dashboard/records/all/export${query ? `?${query}` : ""}`;
       });
     });
+
+    // 按月导出领用 / 归还记录（供财务对账）
+    const rrExportMonth = qs("#rrExportMonth");
+    const rrExportReceiveBtn = qs("#rrExportReceiveBtn");
+    const rrExportReturnBtn = qs("#rrExportReturnBtn");
+    if (rrExportMonth && !rrExportMonth.value) {
+      const now = new Date();
+      rrExportMonth.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    }
+    const bindMonthlyExport = (btn, type) => {
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        const month = rrExportMonth && rrExportMonth.value ? rrExportMonth.value.trim() : "";
+        if (!/^\d{4}-\d{2}$/.test(month)) {
+          modalAlert("请先选择要导出的月份");
+          return;
+        }
+        window.location.href = `/api/dashboard/records/receive-return/export?month=${encodeURIComponent(month)}&type=${encodeURIComponent(type)}`;
+      });
+    };
+    bindMonthlyExport(rrExportReceiveBtn, "receive");
+    bindMonthlyExport(rrExportReturnBtn, "return");
   }
 
   // ====== 供应商信息板块 ======

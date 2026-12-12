@@ -738,7 +738,9 @@ const STATUS_NAME = {
   pending_return: "待归还确认",
   in_use: "在用",
   maintenance: "维修中",
+  in_transit: "寄回中",
   scrapped: "已报废",
+  disposed: "已处置",
 };
 
 const STATUS_CLASS = {
@@ -747,7 +749,9 @@ const STATUS_CLASS = {
   pending_return: "bg-amber-100 text-amber-800",
   in_use: "bg-green-100 text-green-800",
   maintenance: "bg-yellow-100 text-yellow-800",
+  in_transit: "bg-blue-100 text-blue-800",
   scrapped: "bg-red-100 text-red-800",
+  disposed: "bg-gray-200 text-gray-600",
 };
 
 const ASSET_IMPORT_HEADERS = [

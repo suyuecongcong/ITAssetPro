@@ -11,8 +11,9 @@ export default defineConfig({
   retries: isCI ? 1 : 0,
   reporter: [["list"]],
   use: {
-    baseURL: "http://127.0.0.1:8888",
+    baseURL: process.env.BASE_URL || "http://127.0.0.1:8888",
     headless: isCI ? true : false,
+    channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
     viewport: { width: 1440, height: 900 },
     screenshot: "only-on-failure",
     video: "retain-on-failure",

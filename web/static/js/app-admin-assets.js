@@ -16,6 +16,7 @@ function initAdminAssetsPage() {
   const fixedKeywordInput = qs("#fixedFilterKeyword");
   const fixedCategorySelect = qs("#fixedFilterCategory");
   const fixedStatusSelect = qs("#fixedFilterStatus");
+  const fixedLevelSelect = qs("#fixedFilterLevel");
   const fixedResetBtn = qs("#fixedFilterReset");
   const fixedTableBody = qs("#fixedTableBody");
   const fixedTotalEl = qs("#fixedTotal");
@@ -115,6 +116,7 @@ function initAdminAssetsPage() {
     fixedTotal: 0,
     fixedItems: [],
     fixedEditingId: null,
+    fixedDraftId: null,
     consumablePage: 1,
     consumablePageSize: 20,
     consumableTotal: 0,
@@ -216,9 +218,11 @@ function initAdminAssetsPage() {
     const keyword = fixedKeywordInput ? fixedKeywordInput.value.trim() : "";
     const category = fixedCategorySelect ? fixedCategorySelect.value : "";
     const status = fixedStatusSelect ? fixedStatusSelect.value : "";
+    const level = fixedLevelSelect ? fixedLevelSelect.value : "";
     if (keyword) params.set("keyword", keyword);
     if (category) params.set("category", category);
     if (status) params.set("status", status);
+    if (level) params.set("asset_level", level);
 
     fetch("/api/admin-assets?" + params.toString())
       .then(function (r) { return r.json(); })
@@ -236,7 +240,7 @@ function initAdminAssetsPage() {
         if (fixedNextBtn) fixedNextBtn.disabled = state.fixedPage >= totalPages;
 
         if (!items.length) {
-          fixedTableBody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-sm text-gray-400">暂无数据</td></tr>';
+          fixedTableBody.innerHTML = '<tr><td colspan="9" class="px-4 py-6 text-center text-sm text-gray-400">暂无数据</td></tr>';
           return;
         }
 
@@ -250,6 +254,7 @@ function initAdminAssetsPage() {
             '<td class="px-3 py-2 text-sm text-gray-500">' + escapeHTML(categoryLabelMap[item.category] || item.category || "-") + '</td>' +
             '<td class="px-3 py-2 text-sm text-gray-500">' + escapeHTML(item.brand || "-") + '</td>' +
             '<td class="px-3 py-2"><span class="px-2 py-1 text-xs rounded-full ' + statusClass + '">' + escapeHTML(statusLabel) + '</span></td>' +
+            '<td class="px-3 py-2 text-sm text-gray-500">' + escapeHTML(item.asset_level === "fixed" ? "固定资产" : item.asset_level === "low_value" ? "低值资产" : "-") + '</td>' +
             '<td class="px-3 py-2 text-sm text-gray-500">' + escapeHTML(item.location || "-") + '</td>' +
             '<td class="px-3 py-2 text-sm text-gray-500">' + escapeHTML(item.responsible_user_name || "-") + '</td>' +
             '<td class="px-3 py-2"><div class="flex items-center gap-2">' +
@@ -290,7 +295,7 @@ function initAdminAssetsPage() {
         });
       })
       .catch(function (err) {
-        fixedTableBody.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-center text-sm text-red-400">加载失败</td></tr>';
+        fixedTableBody.innerHTML = '<tr><td colspan="9" class="px-4 py-6 text-center text-sm text-red-400">加载失败</td></tr>';
       });
   }
 
@@ -310,11 +315,14 @@ function initAdminAssetsPage() {
     if (fixedRemarkInput) fixedRemarkInput.value = "";
     updateAdminCategoryFields("");
     state.fixedEditingId = null;
+    state.fixedDraftId = null;
   }
 
   function openFixedModal(item) {
     if (!fixedModal) return;
     resetFixedModal();
+    var draftBtn = qs("#fixedAssetModalDraft");
+    if (draftBtn) draftBtn.classList.toggle("hidden", !!item);
     if (item) {
       state.fixedEditingId = item.id || item.ID || null;
       if (fixedModalTitle) fixedModalTitle.textContent = "编辑行政固定资产";
@@ -371,6 +379,7 @@ function initAdminAssetsPage() {
       }
     } else {
       if (fixedModalTitle) fixedModalTitle.textContent = "新增行政固定资产";
+      maybeRestoreFixedDraft();
     }
     fixedModal.classList.remove("hidden");
     fixedModal.classList.add("flex");
@@ -383,8 +392,8 @@ function initAdminAssetsPage() {
     resetFixedModal();
   }
 
-  function saveFixedAsset() {
-    if (!fixedCategoryInput || !fixedNameInput) return;
+  function collectFixedPayload() {
+    if (!fixedCategoryInput || !fixedNameInput) return null;
     var payload = {
       asset_no: fixedAssetNoInput ? fixedAssetNoInput.value.trim() : "",
       category: fixedCategoryInput.value.trim(),
@@ -434,8 +443,97 @@ function initAdminAssetsPage() {
       if (insEl) payload.insurance_date = insEl.value;
     }
 
+    return payload;
+  }
+
+  // 将草稿内容回填到弹窗表单
+  function fillFixedModalFromPayload(payload) {
+    if (!payload) return;
+    var setVal = function (id, value) {
+      var el = document.getElementById(id);
+      if (el) el.value = value || "";
+    };
+    setVal("fixedAssetNo", payload.asset_no);
+    setVal("fixedCategory", payload.category);
+    setVal("fixedName", payload.name);
+    setVal("fixedBrand", payload.brand);
+    setVal("fixedModel", payload.model);
+    setVal("fixedColor", payload.color);
+    setVal("fixedSize", payload.size);
+    setVal("fixedPurchaseDate", payload.purchase_date);
+    setVal("fixedPurchasePrice", payload.purchase_price || "");
+    setVal("fixedLocation", payload.location);
+    setVal("fixedRemark", payload.remark);
+    updateAdminCategoryFields(payload.category || "");
+    setVal("fixedMaterial", payload.material);
+    setVal("fixedLocationDetail", payload.location_detail);
+    setVal("fixedSN", payload.sn);
+    setVal("fixedWarrantyEndDate", payload.warranty_end_date);
+    setVal("fixedWarrantyEndDateApp", payload.warranty_end_date);
+    setVal("fixedPowerRating", payload.power_rating);
+    setVal("fixedPlateNumber", payload.plate_number);
+    setVal("fixedEngineNo", payload.engine_no);
+    setVal("fixedInsuranceDate", payload.insurance_date);
+  }
+
+  // 打开新增弹窗时检测暂存草稿，提示继续编辑
+  function maybeRestoreFixedDraft() {
+    if (state.fixedEditingId) return;
+    fetchJSON("/api/workflow/drafts?business_type=admin_inbound")
+      .then(function (res) {
+        var data = res.data;
+        var drafts = data && data.code === 0 && Array.isArray(data.data) ? data.data : [];
+        if (!drafts.length) return;
+        var latest = drafts[0];
+        var when = (latest.updated_at || "").replace("T", " ").slice(0, 16);
+        modalConfirm("检测到暂存的入库草稿「" + (latest.title || "未命名") + "」（" + when + "），是否继续编辑？")
+          .then(function (ok) {
+            if (!ok) return;
+            var payload = null;
+            try { payload = JSON.parse(latest.payload || "{}"); } catch (e) { payload = null; }
+            if (!payload) return;
+            state.fixedDraftId = latest.id;
+            fillFixedModalFromPayload(payload);
+          });
+      })
+      .catch(function () {});
+  }
+
+  // 暂存当前填写进度
+  function saveFixedDraft() {
+    var payload = collectFixedPayload();
+    if (!payload) return;
+    var draftBtn = qs("#fixedAssetModalDraft");
+    if (draftBtn) draftBtn.disabled = true;
+    var body = { business_type: "admin_inbound", title: payload.name || "", payload: payload };
+    var isUpdate = !!state.fixedDraftId;
+    var url = isUpdate ? "/api/workflow/drafts/" + state.fixedDraftId : "/api/workflow/drafts";
+    fetchJSON(url, { method: isUpdate ? "PUT" : "POST", body: JSON.stringify(body) })
+      .then(function (res) {
+        var data = res.data;
+        if (!data || data.code !== 0) throw new Error((data && data.message) || "暂存失败");
+        if (!isUpdate && data.data && data.data.id) state.fixedDraftId = data.data.id;
+        modalAlert("草稿已暂存，可在下次打开时继续填写").catch(function () {});
+        closeFixedModal();
+      })
+      .catch(function (err) {
+        if (fixedModalError) fixedModalError.textContent = err.message || "暂存失败";
+      })
+      .finally(function () {
+        if (draftBtn) draftBtn.disabled = false;
+      });
+  }
+
+  function saveFixedAsset() {
+    var payload = collectFixedPayload();
+    if (!payload) return;
+
     if (!payload.category || !payload.name) {
       if (fixedModalError) fixedModalError.textContent = "类别和名称不能为空";
+      return;
+    }
+    if (!state.fixedEditingId && payload.purchase_price < 1000) {
+      if (fixedModalError) fixedModalError.textContent = "行政资产入库单价不得低于 1000 元，低值耗材请走行政耗材入库";
       return;
     }
     if (fixedModalError) fixedModalError.textContent = "";
@@ -447,11 +545,20 @@ function initAdminAssetsPage() {
       .then(function (res) {
         var data = res.data;
         if (!data || data.code !== 0) throw new Error((data && data.message) || "保存失败");
+        // 提交成功后清理对应草稿
+        if (state.fixedDraftId) {
+          fetchJSON("/api/workflow/drafts/" + state.fixedDraftId, { method: "DELETE" }).catch(function () {});
+          state.fixedDraftId = null;
+        }
         closeFixedModal();
         if (state.fixedEditingId) {
           loadAdminFixedAssets(state.fixedPage);
         } else {
-          modalAlert("入库流程已提交").catch(function () {});
+          var price = Number(payload.purchase_price) || 0;
+          var tip = price >= 4000
+            ? "入库流程已提交，该资产为固定资产（单价≥4000元），审批后将流转财务建卡"
+            : "入库流程已提交，该资产为低值资产（1000元≤单价<4000元），无需流转财务";
+          modalAlert(tip).catch(function () {});
           window.location.href = "/workflow/pending";
         }
       })
@@ -705,6 +812,8 @@ function initAdminAssetsPage() {
   if (fixedModalClose) fixedModalClose.addEventListener("click", closeFixedModal);
   if (fixedModalCancel) fixedModalCancel.addEventListener("click", closeFixedModal);
   if (fixedModalSave) fixedModalSave.addEventListener("click", saveFixedAsset);
+  var fixedModalDraft = qs("#fixedAssetModalDraft");
+  if (fixedModalDraft) fixedModalDraft.addEventListener("click", saveFixedDraft);
   if (fixedModal) fixedModal.addEventListener("click", function (e) { if (e.target === fixedModal) closeFixedModal(); });
   if (fixedCreateBtn && canManage) fixedCreateBtn.addEventListener("click", function () { openFixedModal(); });
   if (fixedCategoryInput) fixedCategoryInput.addEventListener("change", function () {
@@ -715,10 +824,12 @@ function initAdminAssetsPage() {
   if (fixedKeywordInput) fixedKeywordInput.addEventListener("input", debounce(function () { loadAdminFixedAssets(1); }, 300));
   if (fixedCategorySelect) fixedCategorySelect.addEventListener("change", function () { loadAdminFixedAssets(1); });
   if (fixedStatusSelect) fixedStatusSelect.addEventListener("change", function () { loadAdminFixedAssets(1); });
+  if (fixedLevelSelect) fixedLevelSelect.addEventListener("change", function () { loadAdminFixedAssets(1); });
   if (fixedResetBtn) fixedResetBtn.addEventListener("click", function () {
     if (fixedKeywordInput) fixedKeywordInput.value = "";
     if (fixedCategorySelect) fixedCategorySelect.value = "";
     if (fixedStatusSelect) fixedStatusSelect.value = "";
+    if (fixedLevelSelect) fixedLevelSelect.value = "";
     loadAdminFixedAssets(1);
   });
 

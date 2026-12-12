@@ -147,6 +147,8 @@ func (h *AdminAssetHandler) List(c *gin.Context) {
 	category := strings.TrimSpace(c.Query("category"))
 	status := strings.TrimSpace(c.Query("status"))
 	location := strings.TrimSpace(c.Query("location"))
+	assetLevel := strings.TrimSpace(strings.ToLower(c.Query("asset_level")))
+	isFixed := strings.TrimSpace(c.Query("is_fixed"))
 
 	if page < 1 {
 		page = 1
@@ -159,6 +161,16 @@ func (h *AdminAssetHandler) List(c *gin.Context) {
 
 	if category != "" {
 		query = query.Where("category = ?", category)
+	}
+	switch assetLevel {
+	case model.AssetLevelFixed, model.AssetLevelLowValue:
+		query = query.Where("asset_level = ?", assetLevel)
+	}
+	switch isFixed {
+	case "1", "true":
+		query = query.Where("is_fixed_asset = ?", true)
+	case "0", "false":
+		query = query.Where("is_fixed_asset = ?", false)
 	}
 	if status != "" {
 		query = query.Where("status = ?", status)
@@ -549,6 +561,10 @@ func (h *AdminAssetHandler) CreateInboundWorkflow(c *gin.Context) {
 		util.BadRequest(c, "类别和名称不能为空")
 		return
 	}
+	if req.PurchasePrice < model.GetAssetLowValueThreshold() {
+		util.BadRequest(c, fmt.Sprintf("行政资产入库单价不得低于 %.0f 元，低值耗材请走行政耗材入库", model.GetAssetLowValueThreshold()))
+		return
+	}
 	formData := model.FormData{
 		"asset_no":          strings.TrimSpace(req.AssetNo),
 		"category":          strings.TrimSpace(req.Category),
@@ -574,12 +590,18 @@ func (h *AdminAssetHandler) CreateInboundWorkflow(c *gin.Context) {
 		"power_rating":      strings.TrimSpace(req.PowerRating),
 		"remark":            strings.TrimSpace(req.Remark),
 	}
-	workflowID, err := createLifecycleWorkflow(model.AssetTypeAdmin, model.BusinessTypeAdminInbound, 0, operatorID, formData, model.RolePurchase, "发起行政资产入库")
+	// 按单价分流：单价 ≥ 固定资产阈值（默认 4000）走标准行政入库（含财务建卡）；
+	// 低于阈值走行政低值入库（1000 ≤ 单价 < 4000，不流转财务）
+	businessType := model.BusinessTypeAdminInbound
+	if !model.IsFixedAssetPrice(req.PurchasePrice) {
+		businessType = model.BusinessTypeAdminInboundLowValue
+	}
+	workflowID, err := createLifecycleWorkflow(model.AssetTypeAdmin, businessType, 0, operatorID, formData, model.RolePurchase, "发起行政资产入库")
 	if err != nil {
 		util.InternalError(c, "创建入库流程失败: "+err.Error())
 		return
 	}
-	util.SuccessWithMessage(c, "入库流程已提交", gin.H{"workflow_id": workflowID})
+	util.SuccessWithMessage(c, "入库流程已提交", gin.H{"workflow_id": workflowID, "business_type": businessType})
 }
 
 func (h *AdminAssetHandler) CheckoutFixedWorkflow(c *gin.Context) {

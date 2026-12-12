@@ -43,6 +43,8 @@ type ITAsset struct {
 	PhotoURL                string         `gorm:"size:255" json:"photo_url"`
 	QRCodeURL               string         `gorm:"size:255" json:"qr_code_url"`
 	FinanceAssetNo          string         `gorm:"size:50" json:"finance_asset_no"`
+	IsFixedAsset            bool           `gorm:"not null;default:false;index" json:"is_fixed_asset"`
+	AssetLevel              string         `gorm:"size:20;index" json:"asset_level"`
 	OriginalValue           float64        `gorm:"type:decimal(12,2)" json:"original_value"`
 	DepreciationYears       int            `json:"depreciation_years"`
 	NetValue                float64        `gorm:"type:decimal(12,2)" json:"net_value"`
@@ -83,6 +85,7 @@ func (a *ITAsset) GetStatusName() string {
 		ITAssetStatusPendingReturn: "待归还确认",
 		ITAssetStatusInUse:         "在用",
 		ITAssetStatusMaintenance:   "维修中",
+		ITAssetStatusInTransit:     "寄回中",
 		ITAssetStatusScrapped:      "已报废",
 		ITAssetStatusDisposed:      "已处置",
 	}

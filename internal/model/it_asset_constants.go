@@ -7,6 +7,7 @@ const (
 	ITAssetStatusPendingReturn = "pending_return" // 待归还确认
 	ITAssetStatusInUse         = "in_use"         // 在用
 	ITAssetStatusMaintenance   = "maintenance"    // 维修中
+	ITAssetStatusInTransit     = "in_transit"     // 寄回中（区域邮寄总部途中）
 	ITAssetStatusScrapped      = "scrapped"       // 已报废
 	ITAssetStatusDisposed      = "disposed"       // 已处置
 )

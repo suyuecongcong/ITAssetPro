@@ -449,6 +449,7 @@ func createAssetFromWorkflowIdle(db *gorm.DB, workflow *model.WorkflowInstance) 
 
 			// 创建资产，状态为闲置
 			now := time.Now()
+			assetLevel := model.ResolveAssetLevelWithDB(db, price)
 			asset := model.ITAsset{
 				ID:            util.GenerateID(),
 				AssetNo:       assetNo,
@@ -457,6 +458,8 @@ func createAssetFromWorkflowIdle(db *gorm.DB, workflow *model.WorkflowInstance) 
 				PurchasePrice: price,
 				Status:        model.ITAssetStatusIdle, // 闲置状态
 				InboundDate:   &now,
+				AssetLevel:    assetLevel,
+				IsFixedAsset:  assetLevel == model.AssetLevelFixed,
 			}
 			fallbackDeptID := toInt64Value(assetData["department_id"])
 			resolvedDeptID := fallbackDeptID

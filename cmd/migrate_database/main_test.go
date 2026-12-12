@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,9 +28,7 @@ func TestRunMigrateDatabase(t *testing.T) {
 		}
 		assertSQLiteTableExists(t, databasePath, "acceptance_capitalization_prints")
 		assertSQLiteTableExists(t, databasePath, "schema_migrations")
-		if count := sqliteMigrationCount(t, databasePath); count != 7 {
-			t.Fatalf("expected seven migration history rows, got %d", count)
-		}
+		assertSQLiteMigrationHistory(t, databasePath)
 	})
 
 	t.Run("normal/validate migrated sqlite database", func(t *testing.T) {
@@ -55,9 +54,7 @@ func TestRunMigrateDatabase(t *testing.T) {
 				t.Fatalf("apply attempt %d: %v\nstderr: %s", attempt, err, stderr)
 			}
 		}
-		if count := sqliteMigrationCount(t, databasePath); count != 7 {
-			t.Fatalf("expected seven migration history rows after repeated apply, got %d", count)
-		}
+		assertSQLiteMigrationHistory(t, databasePath)
 	})
 
 	t.Run("boundary/sqlite flag overrides config and environment", func(t *testing.T) {
@@ -223,16 +220,31 @@ func assertSQLiteTableExists(t *testing.T, databasePath, table string) {
 	}
 }
 
-func sqliteMigrationCount(t *testing.T, databasePath string) int {
+func assertSQLiteMigrationHistory(t *testing.T, databasePath string) {
 	t.Helper()
 	db, err := sql.Open("sqlite3", databasePath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	var count int
-	if err := db.QueryRow("SELECT COUNT(*) FROM schema_migrations").Scan(&count); err != nil {
+	rows, err := db.Query("SELECT version FROM schema_migrations ORDER BY version")
+	if err != nil {
 		t.Fatal(err)
 	}
-	return count
+	defer rows.Close()
+	var got []int64
+	for rows.Next() {
+		var version int64
+		if err := rows.Scan(&version); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, version)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	want := []int64{202608150001, 202608270001, 202609090001, 202609140001, 202609140002, 202610100001, 202610190001, 202612060001}
+	if !slices.Equal(got, want) {
+		t.Fatalf("unexpected SQLite migration history: got %v, want %v", got, want)
+	}
 }

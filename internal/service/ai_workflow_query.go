@@ -197,9 +197,9 @@ func applyWorkflowCandidateScope(query *gorm.DB, actor ActorContext) *gorm.DB {
 		"business_type IN ?",
 	}
 	args := []any{actor.UserID, actor.UserID, actor.UserID, actor.UserID, []string{
-		model.BusinessTypePurchaseEntry, model.BusinessTypePurchaseEntryGeneral, model.BusinessTypeTransfer,
+		model.BusinessTypePurchaseEntry, model.BusinessTypePurchaseEntryGeneral, model.BusinessTypePurchaseEntryLowValue, model.BusinessTypeTransfer,
 		model.BusinessTypeGeneralAssign, model.BusinessTypeAssetReceive, model.BusinessTypeInventory,
-		model.BusinessTypeAdminCheckout, model.BusinessTypeIntangibleAssign,
+		model.BusinessTypeAdminCheckout, model.BusinessTypeIntangibleAssign, model.BusinessTypeAssetStatusChange,
 	}}
 	if len(roles) > 0 {
 		conditions = append(conditions, "current_role IN ?")

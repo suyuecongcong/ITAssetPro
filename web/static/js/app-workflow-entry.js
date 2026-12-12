@@ -406,14 +406,8 @@ function initPurchaseEntryPage() {
     );
   }
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    toggle(errorBox, false);
-    toggle(successBox, false);
-    const submitBtn = qs("#purchaseSubmit");
-    if (submitBtn) submitBtn.disabled = true;
-
-    const payload = {
+  function buildPurchasePayload() {
+    return {
       contract_name: form.contract_name.value.trim(),
       contract_no: form.contract_no.value.trim(),
       supplier: form.supplier.value.trim(),
@@ -444,6 +438,138 @@ function initPurchaseEntryPage() {
         remark: item.remark || "",
       })),
     };
+  }
+
+  // ---- 撤回后重新编辑模式：回填原单数据，提交走 HandleStep 继续原流程 ----
+  let editWorkflow = null;
+  const editDataEl = qs("#purchaseEditData");
+  if (editDataEl && editDataEl.textContent) {
+    try { editWorkflow = JSON.parse(editDataEl.textContent); } catch (e) { editWorkflow = null; }
+  }
+  if (editWorkflow && editWorkflow.form_data) {
+    const fd = editWorkflow.form_data;
+    ["contract_name", "contract_no", "supplier", "supplier_address", "supplier_contact", "supplier_phone",
+      "check_appearance", "check_attachment", "check_config", "check_safety", "check_aftersale",
+      "check_function", "check_performance", "check_compatibility", "check_other"].forEach((key) => {
+      if (form[key] && fd[key] != null) form[key].value = fd[key];
+    });
+    if (Array.isArray(fd.asset_list) && fd.asset_list.length) {
+      assetList = fd.asset_list.map((item) => ({
+        department_id: Number(item.department_id) || 0,
+        location: String(item.location || "").trim(),
+        category: item.category || getDefaultCategory(),
+        name: item.name || "",
+        quantity: Number(item.quantity) || 1,
+        price: Number(item.price) || 0,
+        purchase_request_no: String(item.purchase_request_no || "").trim(),
+        warranty_years: Number(item.warranty_years) || 1,
+        asset_type: item.is_fixed_asset === false ? "general" : "fixed",
+        brand: item.brand || "",
+        model: item.model || "",
+        remark: item.remark || "",
+      }));
+    }
+    const submitBtnEl = qs("#purchaseSubmit");
+    if (submitBtnEl) submitBtnEl.textContent = "重新提交";
+  }
+
+  // ---- 草稿暂存/恢复 ----
+  let loadedDraftId = 0;
+  const draftBanner = qs("#purchaseDraftBanner");
+  const draftBannerText = qs("#purchaseDraftBannerText");
+
+  function restorePurchaseDraft(draft) {
+    let payload = null;
+    try { payload = JSON.parse(draft.payload || "{}"); } catch (e) { payload = null; }
+    if (!payload) return;
+    loadedDraftId = Number(draft.id) || 0;
+    ["contract_name", "contract_no", "supplier", "supplier_address", "supplier_contact", "supplier_phone",
+      "check_appearance", "check_attachment", "check_config", "check_safety", "check_aftersale",
+      "check_function", "check_performance", "check_compatibility", "check_other"].forEach((key) => {
+      if (form[key] && payload[key] != null) form[key].value = payload[key];
+    });
+    if (Array.isArray(payload.asset_list) && payload.asset_list.length) {
+      assetList = payload.asset_list.map((item) => ({
+        department_id: Number(item.department_id) || 0,
+        location: String(item.location || "").trim(),
+        category: item.category || getDefaultCategory(),
+        name: item.name || "",
+        quantity: Number(item.quantity) || 1,
+        price: Number(item.price) || 0,
+        purchase_request_no: String(item.purchase_request_no || "").trim(),
+        warranty_years: Number(item.warranty_years) || 1,
+        asset_type: item.is_fixed_asset === false ? "general" : "fixed",
+        brand: item.brand || "",
+        model: item.model || "",
+        remark: item.remark || "",
+      }));
+      renderAssetList();
+    }
+    if (draftBanner) draftBanner.classList.add("hidden");
+  }
+
+  async function checkPurchaseDraft() {
+    try {
+      const { data } = await fetchJSON("/api/workflow/drafts?business_type=purchase_entry");
+      const drafts = data && data.code === 0 && Array.isArray(data.data) ? data.data : [];
+      if (!drafts.length || !draftBanner) return;
+      const latest = drafts[0];
+      const when = String(latest.updated_at || "").replace("T", " ").slice(0, 16);
+      if (draftBannerText) {
+        draftBannerText.textContent = `检测到暂存的草稿「${latest.title || "未命名"}」（${when}），共 ${drafts.length} 份`;
+      }
+      draftBanner.classList.remove("hidden");
+      const restoreBtn = qs("#purchaseDraftRestore");
+      const dismissBtn = qs("#purchaseDraftDismiss");
+      if (restoreBtn) restoreBtn.addEventListener("click", () => restorePurchaseDraft(latest));
+      if (dismissBtn) dismissBtn.addEventListener("click", () => draftBanner.classList.add("hidden"));
+    } catch (_) {}
+  }
+
+  async function savePurchaseDraft() {
+    const draftBtn = qs("#purchaseDraftSave");
+    if (draftBtn) draftBtn.disabled = true;
+    try {
+      const payload = buildPurchasePayload();
+      const isUpdate = loadedDraftId > 0;
+      const url = isUpdate ? `/api/workflow/drafts/${loadedDraftId}` : "/api/workflow/drafts";
+      const { data } = await fetchJSON(url, {
+        method: isUpdate ? "PUT" : "POST",
+        body: JSON.stringify({ business_type: "purchase_entry", payload }),
+      });
+      if (!data || data.code !== 0) throw new Error((data && data.message) || "暂存失败");
+      if (!isUpdate && data.data && data.data.id) loadedDraftId = Number(data.data.id) || 0;
+      if (successBox) {
+        successBox.textContent = "草稿已暂存，下次打开本页可继续填写";
+        toggle(successBox, true);
+      }
+    } catch (err) {
+      if (errorBox) {
+        errorBox.textContent = (err && err.message) || "暂存失败";
+        toggle(errorBox, true);
+      }
+    } finally {
+      if (draftBtn) draftBtn.disabled = false;
+    }
+  }
+
+  const draftSaveBtn = qs("#purchaseDraftSave");
+  if (editWorkflow) {
+    // 撤回编辑模式下不显示草稿入口，避免与重新提交混淆
+    if (draftSaveBtn) draftSaveBtn.classList.add("hidden");
+  } else {
+    if (draftSaveBtn) draftSaveBtn.addEventListener("click", savePurchaseDraft);
+    checkPurchaseDraft();
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    toggle(errorBox, false);
+    toggle(successBox, false);
+    const submitBtn = qs("#purchaseSubmit");
+    if (submitBtn) submitBtn.disabled = true;
+
+    const payload = buildPurchasePayload();
 
     const invalidIndex = payload.asset_list.findIndex((item) => !item.department_id);
     if (invalidIndex >= 0) {
@@ -462,6 +588,13 @@ function initPurchaseEntryPage() {
     const invalidWarrantyIndex = payload.asset_list.findIndex((item) => item.warranty_years <= 0);
     if (invalidWarrantyIndex >= 0) {
       errorBox.textContent = `资产清单第${invalidWarrantyIndex + 1}行请填写有效保修年限`;
+      toggle(errorBox, true);
+      if (submitBtn) submitBtn.disabled = false;
+      return;
+    }
+    const invalidPriceIndex = payload.asset_list.findIndex((item) => item.is_fixed_asset && item.price < 1000);
+    if (invalidPriceIndex >= 0) {
+      errorBox.textContent = `资产清单第${invalidPriceIndex + 1}行单价低于 1000 元，请选择通用资产或调整单价`;
       toggle(errorBox, true);
       if (submitBtn) submitBtn.disabled = false;
       return;
@@ -486,12 +619,27 @@ function initPurchaseEntryPage() {
     }
 
     try {
-      const { data } = await fetchJSON("/api/workflow/purchase-entry", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
+      let data;
+      if (editWorkflow && editWorkflow.id) {
+        // 撤回后重新提交：继续原流程（第1步批准并合并修改后的表单数据）
+        const res = await fetchJSON(`/api/workflow/${encodeURIComponent(editWorkflow.id)}/handle`, {
+          method: "POST",
+          body: JSON.stringify({ action: "approve", comment: "撤回后修改重新提交", form_data: payload }),
+        });
+        data = res.data;
+      } else {
+        const res = await fetchJSON("/api/workflow/purchase-entry", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        data = res.data;
+      }
       if (data && data.code === 0) {
-        successBox.textContent = "采购入库申请已提交，等待资产管理员处理";
+        if (loadedDraftId > 0) {
+          fetchJSON(`/api/workflow/drafts/${loadedDraftId}`, { method: "DELETE" }).catch(() => {});
+          loadedDraftId = 0;
+        }
+        successBox.textContent = editWorkflow ? "已重新提交，等待资产管理员处理" : "采购入库申请已提交，等待资产管理员处理";
         toggle(successBox, true);
         setTimeout(() => {
           window.location.href = "/workflow/pending";
