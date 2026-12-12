@@ -1,18 +1,10 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import { loginWithPassword as login } from "./browser-login.js";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:8888";
-const PASSWORD = "admin123";
 const EXPORT_DIR = path.join(process.cwd(), "test-results", "e2e-exports");
-
-async function login(page, username) {
-  await page.goto(`${BASE}/login`);
-  await page.locator("#loginUsername").fill(username);
-  await page.locator("#loginPassword").fill(PASSWORD);
-  await page.locator("#loginSubmit").click();
-  await page.waitForURL(/\/dashboard(?:$|\?)/);
-}
 
 function watchJavaScriptErrors(page) {
   const errors = [];
@@ -146,14 +138,19 @@ test.describe.serial("六项资产入库增强：真实浏览器三角色验收"
   test("区域与总部：跨区拒绝、邮寄信息留痕及收货更新位置", async ({ page }) => {
     const assertNoJavaScriptErrors = watchJavaScriptErrors(page);
     await login(page, "e2e_beijing");
-    const forbidden = await page.evaluate(async () => {
+    const csrf = (await page.context().cookies(BASE)).find(({ name }) => name === "csrf_token");
+    expect(csrf).toBeDefined();
+    const forbidden = await page.evaluate(async (csrfToken) => {
       const response = await fetch("/api/assets/9201/status-change", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
+        },
         body: JSON.stringify({ change_type: "repair_return", tracking_no: "SF-E2E-CROSS", reason: "跨区越权测试" }),
       });
       return { status: response.status, body: await response.json() };
-    });
+    }, csrf.value);
     expect(forbidden.status).toBe(403);
     expect(forbidden.body.message).toContain("负责区域");
     await page.goto(`${BASE}/logout`);

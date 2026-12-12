@@ -6,17 +6,9 @@
 // installations start with 2 IT assets, others with 0) — every assertion
 // is gated on a precondition so a missing asset / empty list still passes.
 import { test, expect } from "@playwright/test";
+import { loginWithPassword as loginAsAdmin } from "./browser-login.js";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:8888";
-
-async function loginAsAdmin(page) {
-  await page.goto(`${BASE}/login`);
-  await page.waitForSelector("#loginUsername", { timeout: 15000 });
-  await page.fill("#loginUsername", "admin");
-  await page.fill("#loginPassword", "admin123");
-  await page.click("#loginSubmit");
-  await page.waitForLoadState("networkidle");
-}
 
 async function expectNoPageErrors(page) {
   const errors = [];

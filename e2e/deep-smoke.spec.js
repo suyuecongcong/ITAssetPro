@@ -1,17 +1,9 @@
 // Deep E2E test for ITAssetPro. Exercises real user journeys across all major pages.
 // Designed to be run with --headed so the user can watch the browser.
 import { test, expect } from "@playwright/test";
+import { loginWithPassword as loginAsAdmin } from "./browser-login.js";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:8888";
-
-async function loginAsAdmin(page) {
-  await page.goto(`${BASE}/login`);
-  await page.waitForSelector("#loginUsername", { timeout: 15000 });
-  await page.fill("#loginUsername", "admin");
-  await page.fill("#loginPassword", "admin123");
-  await page.click("#loginSubmit");
-  await page.waitForLoadState("networkidle");
-}
 
 test.describe.serial("ITAssetPro deep smoke", () => {
   test("login + dashboard loads", async ({ page }) => {

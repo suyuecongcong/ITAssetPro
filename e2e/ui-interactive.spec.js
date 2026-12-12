@@ -1,16 +1,8 @@
 // Deep interactive UI test - actually create and manage assets through UI clicks
 import { test, expect } from "@playwright/test";
+import { loginWithPassword as login } from "./browser-login.js";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:8888";
-
-async function login(page) {
-  await page.goto(`${BASE}/login`);
-  await page.waitForSelector("#loginUsername");
-  await page.fill("#loginUsername", "admin");
-  await page.fill("#loginPassword", "admin123");
-  await page.click("#loginSubmit");
-  await page.waitForLoadState("networkidle");
-}
 
 test("create IT asset via admin UI", async ({ page }) => {
   const errors = [];

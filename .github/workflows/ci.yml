@@ -69,7 +69,7 @@ jobs:
           mkdir -p dist
           go build -o dist/ITAssetPro .
       - name: Run headed tests with a fresh database
-        uses: docker://docker.io/macroactive/playwright:v1.55.0@sha256:b27e719ecbfef153e13fd24e8341736733bf2658b229677eb21ff57ff5d7fb29
+        uses: docker://docker.io/engineeredintelligence/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
         with:
           entrypoint: /bin/bash
           args: scripts/ci/linux-container.sh E2E

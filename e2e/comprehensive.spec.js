@@ -1,16 +1,8 @@
 // Comprehensive admin workflow E2E test
 import { test, expect } from "@playwright/test";
+import { loginWithPassword as login } from "./browser-login.js";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:8888";
-
-async function login(page) {
-  await page.goto(`${BASE}/login`);
-  await page.waitForSelector("#loginUsername");
-  await page.fill("#loginUsername", "admin");
-  await page.fill("#loginPassword", "admin123");
-  await page.click("#loginSubmit");
-  await page.waitForLoadState("networkidle");
-}
 
 test("admin pages exercise all CRUD forms", async ({ page }) => {
   const errors = [];
@@ -30,9 +22,9 @@ test("admin pages exercise all CRUD forms", async ({ page }) => {
   ];
 
   for (const p of adminPages) {
-    await page.goto(`${BASE}${p}`);
-    await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(800);
+    const response = await page.goto(`${BASE}${p}`, { waitUntil: "domcontentloaded" });
+    expect(response.status(), p).toBeLessThan(400);
+    await expect(page.locator("body")).toBeVisible();
   }
 
   // Filter out resource noise
@@ -82,12 +74,5 @@ test("error pages render for 404", async ({ page }) => {
 });
 
 test("login works with valid CSRF", async ({ page }) => {
-  // Use the actual login UI
-  await page.goto(`${BASE}/login`);
-  await page.waitForSelector("#loginUsername");
-  await page.fill("#loginUsername", "admin");
-  await page.fill("#loginPassword", "admin123");
-  await page.click("#loginSubmit");
-  await page.waitForLoadState("networkidle");
-  expect(page.url()).toMatch(/dashboard|admin/);
+  await login(page);
 });

@@ -9,9 +9,11 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: isCI ? 1 : 0,
-  reporter: [["list"]],
+  reporter: [["list", { printSteps: isCI }]],
   use: {
     baseURL: process.env.BASE_URL || "http://127.0.0.1:8888",
+    actionTimeout: 20_000,
+    navigationTimeout: 35_000,
     headless: isCI ? true : false,
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
     viewport: { width: 1440, height: 900 },

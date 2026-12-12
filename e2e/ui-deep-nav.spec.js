@@ -1,16 +1,8 @@
 // Deep UI navigation - click through admin pages, ensure no JS errors
 import { test, expect } from "@playwright/test";
+import { loginWithPassword as login } from "./browser-login.js";
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:8888";
-
-async function login(page) {
-  await page.goto(`${BASE}/login`);
-  await page.waitForSelector("#loginUsername");
-  await page.fill("#loginUsername", "admin");
-  await page.fill("#loginPassword", "admin123");
-  await page.click("#loginSubmit");
-  await page.waitForLoadState("networkidle");
-}
 
 test("click through every main nav, no JS errors", async ({ page }) => {
   const errors = [];
